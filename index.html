@@ -471,7 +471,11 @@
     'ライバー=라이버',
     'リスナー=리스너',
     '同接=동접',
-    'お正月=새해'
+    'お正月=새해',
+    'ぷるんぷるん=탱글탱글',
+    'プルンプルン=탱글탱글',
+    '푸룬 푸룬=탱글탱글',
+    '푸룬푸룬=탱글탱글'
   ].join('\n');
 
   function makeRoomId() {
@@ -485,7 +489,17 @@
     dgModel: localStorage.getItem('ls_dg_model') || 'nova-3',
     trEngine: localStorage.getItem('ls_tr_engine') || 'gtx',
     geminiKey: localStorage.getItem('ls_gemini_key') || '',
-    glossary: localStorage.getItem('ls_glossary_v2') || DEFAULT_GLOSSARY,
+    glossary: (() => {
+      const saved = localStorage.getItem('ls_glossary_v2');
+      if (!saved) return DEFAULT_GLOSSARY;
+      const lines = saved.split('\n').map((l) => l.trim()).filter(Boolean);
+      const keys = new Set(lines.map((l) => l.split('=')[0].trim()));
+      DEFAULT_GLOSSARY.split('\n').forEach((l) => {
+        const k = l.split('=')[0].trim();
+        if (k && !keys.has(k)) lines.push(l);
+      });
+      return lines.join('\n');
+    })(),
     showJa: localStorage.getItem('ls_show_ja') !== '0',
     koSize: Math.max(14, Math.min(34, parseInt(localStorage.getItem('ls_ko_size') || '20', 10) || 20)),
     roomId: sendRoom || localStorage.getItem('ls_room_id') || makeRoomId(),
