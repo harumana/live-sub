@@ -98,11 +98,11 @@
   .stage {
     flex: 1; min-height: 0;
     display: flex; flex-direction: column; justify-content: flex-end;
-    gap: 10px; padding: 24px;
+    gap: 10px; padding: 20px 24px;
     background: var(--surface);
     border-radius: 22px;
     backdrop-filter: blur(24px);
-    overflow: hidden;
+    overflow-y: auto;
   }
   .stage-line {
     display: flex; flex-direction: column; gap: 4px;
@@ -292,12 +292,86 @@
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
+  const DEFAULT_GLOSSARY = [
+    // 최애 & 자주 보는 라이버 (Archive nijisanji-livers.json 기준)
+    '緋八マナ=히바치 마나',
+    '緋八=히바치',
+    'ヒバチマナ=히바치 마나',
+    'ヒバチ=히바치',
+    '甲斐田晴=카이다 하루',
+    '甲斐田=카이다',
+    'カイダ=카이다',
+    '神永タイガ=카미나가 타이가',
+    '神永=카미나가',
+    'タイガ=타이가',
+    '叶=카나에',
+    'かなえ=카나에',
+    'カナエ=카나에',
+    '風楽奏斗=후우라 카나토',
+    '風楽=후우라',
+    '奏斗=카나토',
+    'カナト=카나토',
+    'セラフ・ダズルガーデン=세라프 다즐가든',
+    'セラフ=세라프',
+    'サニー・ブリスコー=써니 브리스코',
+    'サニー=써니',
+    '山田龍一郎=야마다 류이치로',
+    '山田=야마다',
+    '龍一郎=류이치로',
+    'リュウイチロウ=류이치로',
+    '皇れお=스메라기 레오',
+    'れお=레오',
+    '花籠つばさ=하나카고 츠바사',
+    '花籠=하나카고',
+    'つばさ=츠바사',
+    '城瀬いすみ=시로세 이스미',
+    '城瀬=시로세',
+    'いすみ=이스미',
+    'イスミ=이스미',
+    '篠宮ゆの=시노미야 유노',
+    '篠宮=시노미야',
+    'ゆの=유노',
+    '葛葉=쿠즈하',
+    '不破湊=후와 미나토',
+    '不破=후와',
+    '加賀美ハヤト=카가미 하야토',
+    '加賀美=카가미',
+    '剣持刀也=켄모치 토우야',
+    '剣持=켄모치',
+    'ルカ・カネシロ=루카 카네시로',
+    'ルカ=루카',
+    // 자주 오역되는 니지산지/방송 용어
+    'にじさんじ=니지산지',
+    'メン限=멘겐',
+    'メンバーシップ限定=멘겐',
+    '朝活=아사카츠',
+    '歌枠=우타와쿠',
+    '雑談=잡담',
+    'スパチャ=슈퍼챗',
+    '赤スパ=아카스파',
+    'アーカイブ=아카이브',
+    'スト6=스토6',
+    'ストリートファイター6=스토6',
+    '切り抜き=키리누키',
+    'コラボ=콜라보',
+    'オリエンス=오리엔스',
+    'Oriens=오리엔스',
+    'ボルタクション=볼택션',
+    'VOLTACTION=볼택션',
+    'ろふまお=로프마오',
+    'ROF-MAO=로프마오',
+    'ライバー=라이버',
+    'リスナー=리스너',
+    '同接=동접',
+    'お正月=새해'
+  ].join('\n');
+
   const store = {
     dgKey: localStorage.getItem('ls_dg_key') || '',
     dgModel: localStorage.getItem('ls_dg_model') || 'nova-3',
     trEngine: localStorage.getItem('ls_tr_engine') || 'gtx',
     geminiKey: localStorage.getItem('ls_gemini_key') || '',
-    glossary: localStorage.getItem('ls_glossary') || 'ヒバチ=히바치\nマナ=마나\n甲斐田=카이다\n叶=카나에\nリュウイチロウ=류이치로\nタイガ=타이가',
+    glossary: localStorage.getItem('ls_glossary_v2') || DEFAULT_GLOSSARY,
     showJa: localStorage.getItem('ls_show_ja') !== '0',
   };
 
@@ -347,7 +421,7 @@
   });
   $('saveGlossaryBtn').addEventListener('click', () => {
     store.glossary = $('glossaryInput').value;
-    localStorage.setItem('ls_glossary', store.glossary);
+    localStorage.setItem('ls_glossary_v2', store.glossary);
     toast('용어집 저장했어요');
   });
 
@@ -427,7 +501,7 @@
 
   function renderStage() {
     const stage = $('stage');
-    const items = finals.slice(-4);
+    const items = finals.slice(-12);
     if (!items.length && !interimJa) {
       stage.innerHTML = `<div class="empty">크롬에서 <strong>탭 소리 잡기</strong>를 누르고<br/>유튜브 탭을 고르면(탭 오디오 공유 켜기) 바로 번역돼요.</div>`;
       syncPip();
@@ -441,6 +515,7 @@
       html += `<div class="stage-line interim"><div class="ko">${escapeHtml(interimKo || '...')}</div><div class="ja">${escapeHtml(interimJa)}</div></div>`;
     }
     stage.innerHTML = html;
+    stage.scrollTop = stage.scrollHeight;
     syncPip();
   }
 
@@ -458,12 +533,11 @@
     const box = pipWin.document.getElementById('pipBox');
     if (!box) return;
     const lines = [];
-    const recent = finals.slice(-2);
+    const recent = finals.slice(-5);
     if (interimJa) {
-      if (recent.length) {
-        const lastFinal = recent[recent.length - 1];
-        lines.push({ ko: lastFinal.ko || lastFinal.ja, ja: lastFinal.ja, prev: true });
-      }
+      recent.forEach((it) => {
+        lines.push({ ko: it.ko || it.ja, ja: it.ja, prev: true });
+      });
       lines.push({ ko: interimKo || '...', ja: interimJa, prev: false });
     } else {
       recent.forEach((it, i) => {
@@ -474,12 +548,13 @@
       box.innerHTML = `<div style="opacity:.45;font-size:14px">자막 대기 중…</div>`;
       return;
     }
-    box.innerHTML = lines.map((it) =>
-      `<div style="opacity:${it.prev ? 0.5 : 1};margin-top:${it.prev ? 0 : 8}px;transition:opacity .2s">` +
-      `<div style="font-size:${it.prev ? 15.5 : 19}px;font-weight:600;line-height:1.35;word-break:keep-all">${escapeHtml(it.ko)}</div>` +
-      (store.showJa ? `<div style="font-size:11.5px;opacity:.58;margin-top:2px;line-height:1.35">${escapeHtml(it.ja)}</div>` : '') +
+    box.innerHTML = lines.map((it, idx) =>
+      `<div style="opacity:${it.prev ? 0.52 : 1};margin-top:${idx === 0 ? 0 : 9}px;transition:opacity .2s">` +
+      `<div style="font-size:${it.prev ? 14.5 : 18}px;font-weight:${it.prev ? 500 : 600};line-height:1.36;word-break:keep-all">${escapeHtml(it.ko)}</div>` +
+      (store.showJa ? `<div style="font-size:11px;opacity:.56;margin-top:2px;line-height:1.32">${escapeHtml(it.ja)}</div>` : '') +
       `</div>`
     ).join('');
+    pipWin.scrollTo({ top: pipWin.document.body.scrollHeight, behavior: 'auto' });
   }
 
   // Document Picture-in-Picture (Chrome desktop)
@@ -489,9 +564,10 @@
       return;
     }
     if (pipWin && !pipWin.closed) { pipWin.close(); pipWin = null; return; }
-    pipWin = await documentPictureInPicture.requestWindow({ width: 600, height: 180 });
+    pipWin = await documentPictureInPicture.requestWindow({ width: 620, height: 280 });
     pipWin.document.head.innerHTML = `<style>
-      body{margin:0;padding:12px 18px;background:#0b0d12;color:#f3f5f8;font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Malgun Gothic",sans-serif;display:flex;align-items:flex-end;height:100vh;box-sizing:border-box;overflow:hidden}
+      html,body{margin:0;padding:0;background:#0b0d12;color:#f3f5f8;font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Malgun Gothic",sans-serif;height:100%}
+      body{padding:14px 18px;box-sizing:border-box;overflow-y:auto;display:flex;flex-direction:column;justify-content:flex-end}
     </style>`;
     pipWin.document.body.innerHTML = `<div id="pipBox" style="width:100%"></div>`;
     syncPip();
