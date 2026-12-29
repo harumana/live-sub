@@ -467,6 +467,12 @@
   };
   if (!isViewer) localStorage.setItem('ls_room_id', store.roomId);
 
+  // State
+  let stream = null, audioCtx = null, proc = null, ws = null, pipWin = null, sse = null;
+  let startedAt = 0, timer = null;
+  let interimJa = '', interimKo = '', interimTrBusy = false, lastInterimAt = 0;
+  const finals = []; // { t, ms, ja, ko }
+
   function applyFontSize(size) {
     store.koSize = Math.max(14, Math.min(34, size));
     const ja = Math.max(11, Math.round(store.koSize * 0.62));
@@ -621,11 +627,6 @@
     }
   }
 
-  // State
-  let stream = null, audioCtx = null, proc = null, ws = null, pipWin = null, sse = null;
-  let startedAt = 0, timer = null;
-  let interimJa = '', interimKo = '', interimTrBusy = false, lastInterimAt = 0;
-  const finals = []; // { t, ms, ja, ko }
 
   function setStatus(cls, text) {
     $('statusDot').className = 'dot ' + cls;
