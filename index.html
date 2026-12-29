@@ -495,6 +495,7 @@
   // State
   let stream = null, audioCtx = null, proc = null, ws = null, pipWin = null, sse = null;
   let startedAt = 0, timer = null, lastAudioAt = 0;
+  let pausedForSilence = false, dgConnecting = false;
   const SILENCE_LIMIT_MS = 5 * 60 * 1000;
   let interimJa = '', interimKo = '', interimTrBusy = false, lastInterimAt = 0;
   const finals = []; // { t, ms, ja, ko }
@@ -793,6 +794,83 @@
     return out;
   }
 
+  function enterSilencePause() {
+    if (pausedForSilence) return;
+    pausedForSilence = true;
+    dgConnecting = false;
+    if (ws) { try { ws.close(); } catch {} ws = null; }
+    setStatus('warn', '무음 절전 중 (소리 나면 자동 재개)');
+    pushRelay({ type: 'status', text: '무음 절전 중 (새 영상 틀면 자동 재개)' });
+  }
+
+  function connectDeepgram(isResume) {
+    if (dgConnecting || !stream) return;
+    dgConnecting = true;
+    const url = `wss://api.deepgram.com/v1/listen?model=${encodeURIComponent(store.dgModel)}&language=ja&encoding=linear16&sample_rate=16000&channels=1&interim_results=true&punctuate=true&endpointing=700&smart_format=true`;
+    const sock = new WebSocket(url, ['token', store.dgKey]);
+    ws = sock;
+
+    sock.onopen = () => {
+      if (ws !== sock) { try { sock.close(); } catch {} return; }
+      dgConnecting = false;
+      pausedForSilence = false;
+      lastAudioAt = Date.now();
+      setStatus('live', '송출 중');
+      if (isResume) {
+        pushRelay({ type: 'status', text: '소리 감지 → 실시간 수신 중' });
+        toast('소리가 감지돼서 자동으로 다시 연결했어요!');
+      } else {
+        toast('연결됐어요! 아이패드 연결도 바로 돼요');
+      }
+    };
+    sock.onerror = () => {
+      if (ws === sock) {
+        dgConnecting = false;
+        setStatus('err', '연결 오류');
+      }
+    };
+    sock.onclose = () => {
+      if (ws === sock) {
+        ws = null;
+        dgConnecting = false;
+        if (stream && !pausedForSilence) stop();
+      }
+    };
+    sock.onmessage = async (ev) => {
+      let data;
+      try { data = JSON.parse(ev.data); } catch { return; }
+      const alt = data?.channel?.alternatives?.[0];
+      const ja = (alt?.transcript || '').trim();
+      if (!ja) return;
+      const isFinal = !!data.is_final;
+      if (isFinal) {
+        const ms = Date.now() - startedAt;
+        const entry = { t: fmt(ms), ms, ja, ko: '' };
+        interimJa = ''; interimKo = '';
+        finals.push(entry);
+        renderStage();
+        entry.ko = await translate(ja);
+        renderStage();
+        renderLog();
+        pushRelay({ type: 'final', t: entry.t, ms, ja, ko: entry.ko });
+      } else {
+        interimJa = ja;
+        renderStage();
+        const now = Date.now();
+        if (!interimTrBusy && now - lastInterimAt > 450) {
+          interimTrBusy = true; lastInterimAt = now;
+          const ko = await translate(ja);
+          if (interimJa === ja) {
+            interimKo = ko;
+            renderStage();
+            pushRelay({ type: 'interim', ja, ko });
+          }
+          interimTrBusy = false;
+        }
+      }
+    };
+  }
+
   // PC sender
   async function start() {
     if (!store.dgKey) {
@@ -814,67 +892,26 @@
       }
       stream.getTracks().forEach((tr) => tr.addEventListener('ended', stop));
 
-      const url = `wss://api.deepgram.com/v1/listen?model=${encodeURIComponent(store.dgModel)}&language=ja&encoding=linear16&sample_rate=16000&channels=1&interim_results=true&punctuate=true&endpointing=700&smart_format=true`;
-      ws = new WebSocket(url, ['token', store.dgKey]);
-
-      ws.onopen = () => {
-        startedAt = Date.now();
-        lastAudioAt = Date.now();
-        timer = setInterval(() => {
-          const now = Date.now();
-          $('elapsed').textContent = fmt(now - startedAt);
-          const silentMs = now - lastAudioAt;
-          if (silentMs >= SILENCE_LIMIT_MS) {
-            pushRelay({ type: 'status', text: '무음 5분 지속 → 크레딧 보호 자동 종료됨' });
-            stop('무음 5분 자동 종료');
-            toast('무음이 5분 이어져서 크레딧 아끼려고 자동 중지했어요!');
-          } else if (silentMs >= 30000) {
-            setStatus('warn', `무음 대기 ${fmt(silentMs)} / 05:00`);
-          } else {
-            setStatus('live', '송출 중');
-          }
-        }, 500);
-        setStatus('live', '송출 중');
-        $('startBtn').style.display = 'none';
-        $('stopBtn').style.display = 'inline-flex';
-        ensureSenderMqtt(); toast('연결됐어요! 아이패드 연결도 바로 돼요');
-      };
-      ws.onerror = () => setStatus('err', '연결 오류');
-      ws.onclose = () => { if (stream) stop(); };
-
-      ws.onmessage = async (ev) => {
-        let data;
-        try { data = JSON.parse(ev.data); } catch { return; }
-        const alt = data?.channel?.alternatives?.[0];
-        const ja = (alt?.transcript || '').trim();
-        if (!ja) return;
-        const isFinal = !!data.is_final;
-        if (isFinal) {
-          const ms = Date.now() - startedAt;
-          const entry = { t: fmt(ms), ms, ja, ko: '' };
-          interimJa = ''; interimKo = '';
-          finals.push(entry);
-          renderStage();
-          entry.ko = await translate(ja);
-          renderStage();
-          renderLog();
-          pushRelay({ type: 'final', t: entry.t, ms, ja, ko: entry.ko });
-        } else {
-          interimJa = ja;
-          renderStage();
-          const now = Date.now();
-          if (!interimTrBusy && now - lastInterimAt > 450) {
-            interimTrBusy = true; lastInterimAt = now;
-            const ko = await translate(ja);
-            if (interimJa === ja) {
-              interimKo = ko;
-              renderStage();
-              pushRelay({ type: 'interim', ja, ko });
-            }
-            interimTrBusy = false;
-          }
+      startedAt = Date.now();
+      lastAudioAt = Date.now();
+      pausedForSilence = false;
+      $('startBtn').style.display = 'none';
+      $('stopBtn').style.display = 'inline-flex';
+      ensureSenderMqtt();
+      connectDeepgram(false);
+      timer = setInterval(() => {
+        const now = Date.now();
+        $('elapsed').textContent = fmt(now - startedAt);
+        if (pausedForSilence) return;
+        const silentMs = now - lastAudioAt;
+        if (silentMs >= SILENCE_LIMIT_MS) {
+          enterSilencePause();
+        } else if (silentMs >= 30000) {
+          setStatus('warn', `무음 대기 ${fmt(silentMs)} / 05:00`);
+        } else if (ws && ws.readyState === WebSocket.OPEN) {
+          setStatus('live', '송출 중');
         }
-      };
+      }, 500);
 
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       const src = audioCtx.createMediaStreamSource(new MediaStream(audioTracks));
@@ -884,7 +921,12 @@
         let peak = 0;
         for (let i = 0; i < input.length; i += 8) peak = Math.max(peak, Math.abs(input[i]));
         $('meterBar').style.width = Math.min(100, Math.round(peak * 180)) + '%';
-        if (peak > 0.006) lastAudioAt = Date.now();
+        if (peak > 0.006) {
+          lastAudioAt = Date.now();
+          if (pausedForSilence && !dgConnecting && stream) {
+            connectDeepgram(true);
+          }
+        }
         if (ws && ws.readyState === WebSocket.OPEN) {
           ws.send(downsample(input, audioCtx.sampleRate, 16000).buffer);
         }
@@ -899,6 +941,8 @@
 
   function stop(reason) {
     clearInterval(timer); timer = null;
+    pausedForSilence = false;
+    dgConnecting = false;
     if (proc) { try { proc.disconnect(); } catch {} proc = null; }
     if (audioCtx) { try { audioCtx.close(); } catch {} audioCtx = null; }
     if (ws) { try { ws.close(); } catch {} ws = null; }
