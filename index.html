@@ -17,7 +17,8 @@
     --accent-soft: rgba(122, 216, 255, 0.14);
     --danger: #ff7b82;
     --ok: #6ee7a8;
-    --radius: 16px;
+    --ko-size: 20px;
+    --ja-size: 13px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -32,19 +33,21 @@
   .app {
     display: flex; flex-direction: column;
     height: 100vh; height: 100dvh;
-    max-width: 980px; margin: 0 auto;
-    padding: 16px 18px calc(16px + env(safe-area-inset-bottom));
-    gap: 12px;
+    max-width: 1040px; margin: 0 auto;
+    padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+    gap: 10px;
   }
+  body.viewer .pc-only { display: none !important; }
+  body:not(.viewer) .viewer-only { display: none !important; }
 
   /* Header */
   header {
     display: flex; align-items: center; justify-content: space-between;
-    gap: 10px; padding: 4px 2px;
+    gap: 8px; padding: 2px; flex-wrap: wrap;
   }
   .brand {
-    display: flex; align-items: center; gap: 10px;
-    font-size: 16px; font-weight: 600;
+    display: flex; align-items: center; gap: 9px;
+    font-size: 15.5px; font-weight: 600;
   }
   .dot {
     width: 8px; height: 8px; border-radius: 50%;
@@ -55,12 +58,12 @@
   .dot.err { background: var(--danger); }
   .status-text { font-size: 12px; font-weight: 400; color: var(--muted); }
 
-  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .controls { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
   button {
     appearance: none; border: 1px solid var(--line);
     background: var(--surface); color: var(--text);
-    border-radius: 999px; height: 36px; padding: 0 14px;
-    font: inherit; font-size: 13px; font-weight: 500;
+    border-radius: 999px; height: 34px; padding: 0 13px;
+    font: inherit; font-size: 12.5px; font-weight: 500;
     display: inline-flex; align-items: center; gap: 6px;
     cursor: pointer; transition: background .15s, border-color .15s, transform .08s;
     backdrop-filter: blur(18px);
@@ -73,8 +76,8 @@
   button.danger {
     background: rgba(255,123,130,0.14); border-color: rgba(255,123,130,0.4); color: #ffd4d6;
   }
-  button.icon-btn { width: 36px; padding: 0; justify-content: center; }
-  svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+  button.sm { height: 28px; padding: 0 10px; font-size: 12px; }
+  svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 
   /* Tabs */
   nav.tabs {
@@ -83,65 +86,82 @@
     width: fit-content;
   }
   nav.tabs button {
-    border: none; background: transparent; height: 30px; padding: 0 14px;
+    border: none; background: transparent; height: 29px; padding: 0 13px;
     color: var(--muted); font-size: 12.5px;
   }
   nav.tabs button.active {
     background: rgba(255,255,255,0.11); color: var(--text);
   }
 
-  /* Main panels */
-  .panel { display: none; flex: 1; min-height: 0; flex-direction: column; gap: 12px; }
+  /* Panels */
+  .panel { display: none; flex: 1; min-height: 0; flex-direction: column; gap: 10px; }
   .panel.active { display: flex; }
 
-  /* Live caption stage */
+  /* Live caption stage — stacked upward */
   .stage {
     flex: 1; min-height: 0;
-    display: flex; flex-direction: column; justify-content: flex-end;
-    gap: 10px; padding: 20px 24px;
+    display: flex; flex-direction: column;
+    gap: 10px; padding: 18px 22px;
     background: var(--surface);
     border-radius: 22px;
     backdrop-filter: blur(24px);
     overflow-y: auto;
   }
-  .stage-line {
-    display: flex; flex-direction: column; gap: 4px;
-    transition: opacity .25s ease;
+  .stage-inner {
+    margin-top: auto;
+    display: flex; flex-direction: column; gap: 12px;
   }
-  .stage-line.prev { opacity: 0.42; }
-  .stage-line.interim { opacity: 0.78; }
+  .stage-line {
+    display: flex; flex-direction: column; gap: 3px;
+    transition: opacity .2s ease;
+  }
+  .stage-line.prev { opacity: 0.56; }
+  .stage-line.older { opacity: 0.34; }
+  .stage-line.interim { opacity: 0.84; }
   .ko {
-    font-size: clamp(20px, 3vw, 30px);
+    font-size: var(--ko-size);
     font-weight: 600; line-height: 1.38;
     word-break: keep-all;
   }
+  .stage-line.prev .ko, .stage-line.older .ko { font-weight: 500; }
   .ja {
-    font-size: clamp(12.5px, 1.45vw, 15px);
-    color: var(--muted); line-height: 1.4;
+    font-size: var(--ja-size);
+    color: var(--muted); line-height: 1.38;
   }
   .hide-ja .ja { display: none; }
   .empty {
     color: var(--dim); font-size: 14px; text-align: center;
-    margin: auto 0; line-height: 1.7;
+    margin: auto 0; line-height: 1.75;
   }
+
+  /* Bottom bar */
+  .toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; padding: 0 4px;
+  }
+  .inline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .toggle { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--muted); cursor: pointer; }
+  .toggle input { accent-color: var(--accent); width: 15px; height: 15px; }
+  .size-ctrl { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .size-ctrl input[type="range"] { width: 88px; accent-color: var(--accent); }
 
   /* Log */
   .log-list {
     flex: 1; min-height: 0; overflow-y: auto;
     display: flex; flex-direction: column; gap: 1px;
-    padding: 8px 4px;
+    padding: 6px 4px;
   }
   .log-row {
-    display: grid; grid-template-columns: 54px 1fr; gap: 10px;
-    padding: 10px 12px; border-radius: 12px;
+    display: grid; grid-template-columns: 52px 1fr; gap: 10px;
+    padding: 9px 12px; border-radius: 12px;
   }
   .log-row:hover { background: rgba(255,255,255,0.035); }
-  .log-ts { font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; padding-top: 3px; }
+  .log-ts { font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; padding-top: 3px; }
   .log-ko { font-size: 14.5px; font-weight: 500; line-height: 1.45; }
-  .log-ja { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
-  .row-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .log-ja { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.38; }
+  .row-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 
-  /* Glossary & Settings */
+  /* Cards & fields */
   .card {
     background: var(--surface); border-radius: 18px; padding: 18px;
     display: flex; flex-direction: column; gap: 14px;
@@ -156,26 +176,54 @@
     padding: 10px 12px; outline: none;
   }
   input:focus, select:focus, textarea:focus { border-color: rgba(122,216,255,0.5); }
-  textarea { resize: vertical; min-height: 140px; font-size: 13px; line-height: 1.6; }
-  .inline { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; }
-  .toggle input { accent-color: var(--accent); width: 16px; height: 16px; }
-  .toast {
-    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-    background: rgba(22, 26, 35, 0.92); color: var(--text);
-    padding: 9px 16px; border-radius: 999px; font-size: 12.5px;
-    border: 1px solid var(--line); backdrop-filter: blur(16px);
-    opacity: 0; pointer-events: none; transition: opacity .2s;
-  }
-  .toast.show { opacity: 1; }
+  textarea { resize: vertical; min-height: 220px; font-size: 13px; line-height: 1.6; }
+
+  /* Meter */
   .meter {
-    height: 3px; width: 64px; background: rgba(255,255,255,0.08);
+    height: 3px; width: 52px; background: rgba(255,255,255,0.08);
     border-radius: 99px; overflow: hidden;
   }
   .meter > i {
     display: block; height: 100%; width: 0%;
     background: var(--ok); transition: width .08s linear;
   }
+
+  /* Modal */
+  .modal-back {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.62);
+    backdrop-filter: blur(10px);
+    display: none; align-items: center; justify-content: center;
+    padding: 20px; z-index: 40;
+  }
+  .modal-back.show { display: flex; }
+  .modal {
+    width: min(380px, 100%); background: rgba(20, 24, 33, 0.96);
+    border: 1px solid var(--line); border-radius: 22px;
+    padding: 22px; display: flex; flex-direction: column; gap: 14px;
+    align-items: center; text-align: center;
+  }
+  .modal h3 { margin: 0; font-size: 16px; font-weight: 600; }
+  .modal p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .qr-box {
+    background: #fff; padding: 12px; border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .qr-box img { width: 184px; height: 184px; display: block; }
+  .url-pill {
+    width: 100%; background: rgba(255,255,255,0.06);
+    border-radius: 10px; padding: 9px 12px;
+    font-size: 11.5px; color: var(--muted);
+    word-break: break-all; user-select: all;
+  }
+
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: rgba(22, 26, 35, 0.94); color: var(--text);
+    padding: 9px 16px; border-radius: 999px; font-size: 12.5px;
+    border: 1px solid var(--line); backdrop-filter: blur(16px);
+    opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 60;
+  }
+  .toast.show { opacity: 1; }
 </style>
 </head>
 <body>
@@ -185,40 +233,56 @@
       <span class="dot" id="statusDot"></span>
       <span>Live Sub</span>
       <span class="status-text" id="statusText">대기</span>
-      <div class="meter" title="입력 음량"><i id="meterBar"></i></div>
+      <div class="meter pc-only" title="입력 음량"><i id="meterBar"></i></div>
     </div>
     <div class="controls">
-      <button id="pipBtn" title="항상 위 작은 자막 창">
+      <button id="shareBtn" class="pc-only" title="아이패드 사파리로 실시간 송출">
+        <svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        아이패드 연결
+      </button>
+      <button id="pipBtn" class="pc-only" title="항상 위 작은 자막 창">
         <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><rect x="11" y="10" width="8" height="6" rx="1"/></svg>
         미니 창
       </button>
-      <button id="startBtn" class="primary">
+      <button id="startBtn" class="primary pc-only">
         <svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
         탭 소리 잡기
       </button>
-      <button id="stopBtn" class="danger" style="display:none">
+      <button id="stopBtn" class="danger pc-only" style="display:none">
         <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
         중지
       </button>
+      <button id="reconnectBtn" class="viewer-only sm">다시 연결</button>
     </div>
   </header>
 
   <nav class="tabs">
     <button class="active" data-tab="live">자막</button>
     <button data-tab="log">기록</button>
-    <button data-tab="glossary">용어집</button>
-    <button data-tab="settings">설정</button>
+    <button data-tab="glossary" class="pc-only">용어집</button>
+    <button data-tab="settings" class="pc-only">설정</button>
   </nav>
 
   <!-- LIVE -->
   <section class="panel active" id="panel-live">
     <div class="stage" id="stage">
-      <div class="empty" id="emptyState">
-        크롬에서 <strong>탭 소리 잡기</strong>를 누르고<br/>유튜브 탭을 고르면(탭 오디오 공유 켜기) 바로 번역돼요.
+      <div class="stage-inner" id="stageInner">
+        <div class="empty" id="emptyState">
+          크롬에서 <strong>탭 소리 잡기</strong>를 누르고<br/>유튜브 탭을 고르면(탭 오디오 공유 켜기) 바로 번역돼요.
+        </div>
       </div>
     </div>
-    <div class="inline" style="justify-content:space-between; padding:0 4px;">
-      <label class="toggle"><input type="checkbox" id="showJa" checked /> 일본어 원문 같이 보기</label>
+    <div class="toolbar">
+      <div class="inline">
+        <label class="toggle"><input type="checkbox" id="showJa" checked /> 일본어 원문</label>
+        <div class="size-ctrl">
+          <span>글씨</span>
+          <button class="sm" id="fontDown" type="button">A-</button>
+          <input type="range" id="fontSlider" min="14" max="34" step="1" value="20" />
+          <button class="sm" id="fontUp" type="button">A+</button>
+          <span id="fontVal" style="min-width:28px">20</span>
+        </div>
+      </div>
       <span class="status-text" id="elapsed">00:00</span>
     </div>
   </section>
@@ -242,24 +306,25 @@
   </section>
 
   <!-- GLOSSARY -->
-  <section class="panel" id="panel-glossary">
-    <div class="card">
-      <div class="field">
+  <section class="panel pc-only" id="panel-glossary">
+    <div class="card" style="flex:1; min-height:0;">
+      <div class="field" style="flex:1; min-height:0;">
         <label>원문/번역 치환 사전 (한 줄에 하나: 찾을말=바꿀말)</label>
-        <textarea id="glossaryInput" placeholder="히바치 마나=히바치 마나&#10;リュウイチロウ=류이치로&#10;叶=카나에"></textarea>
+        <textarea id="glossaryInput" style="flex:1;"></textarea>
       </div>
       <div class="row-actions">
+        <button id="resetGlossaryBtn">기본값 복원</button>
         <button id="saveGlossaryBtn" class="primary">저장</button>
       </div>
     </div>
   </section>
 
   <!-- SETTINGS -->
-  <section class="panel" id="panel-settings">
+  <section class="panel pc-only" id="panel-settings">
     <div class="card">
       <div class="field">
         <label>Deepgram API 키 (브라우저 로컬에만 저장)</label>
-        <input type="password" id="dgKey" placeholder="dg_... 또는 생성된 키" autocomplete="off" />
+        <input type="password" id="dgKey" placeholder="키 붙여넣기" autocomplete="off" />
       </div>
       <div class="field">
         <label>Deepgram 모델</label>
@@ -287,13 +352,32 @@
   </section>
 </div>
 
+<!-- iPad Share Modal -->
+<div class="modal-back" id="shareModal">
+  <div class="modal">
+    <h3>아이패드에서 바로 보기</h3>
+    <p>아이패드 카메라로 QR을 찍거나 주소를 열어 두면, 코드 입력 없이 자막이 실시간으로 떠요.</p>
+    <div class="qr-box"><img id="qrImg" alt="iPad QR" /></div>
+    <div class="url-pill" id="viewerUrlText"></div>
+    <div class="row-actions" style="width:100%; justify-content:center;">
+      <button id="copyShareBtn" class="primary">주소 복사</button>
+      <button id="newRoomBtn">주소 새로고침</button>
+      <button id="closeShareBtn">닫기</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const viewRoom = (params.get('view') || '').trim();
+  const isViewer = !!viewRoom;
+  if (isViewer) document.body.classList.add('viewer');
+
   const DEFAULT_GLOSSARY = [
-    // 최애 & 자주 보는 라이버 (Archive nijisanji-livers.json 기준)
     '緋八マナ=히바치 마나',
     '緋八=히바치',
     'ヒバチマナ=히바치 마나',
@@ -340,7 +424,6 @@
     '剣持=켄모치',
     'ルカ・カネシロ=루카 카네시로',
     'ルカ=루카',
-    // 자주 오역되는 니지산지/방송 용어
     'にじさんじ=니지산지',
     'メン限=멘겐',
     'メンバーシップ限定=멘겐',
@@ -366,6 +449,12 @@
     'お正月=새해'
   ].join('\n');
 
+  function makeRoomId() {
+    const arr = new Uint8Array(12);
+    crypto.getRandomValues(arr);
+    return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
   const store = {
     dgKey: localStorage.getItem('ls_dg_key') || '',
     dgModel: localStorage.getItem('ls_dg_model') || 'nova-3',
@@ -373,7 +462,21 @@
     geminiKey: localStorage.getItem('ls_gemini_key') || '',
     glossary: localStorage.getItem('ls_glossary_v2') || DEFAULT_GLOSSARY,
     showJa: localStorage.getItem('ls_show_ja') !== '0',
+    koSize: Math.max(14, Math.min(34, parseInt(localStorage.getItem('ls_ko_size') || '20', 10) || 20)),
+    roomId: localStorage.getItem('ls_room_id') || makeRoomId(),
   };
+  if (!isViewer) localStorage.setItem('ls_room_id', store.roomId);
+
+  function applyFontSize(size) {
+    store.koSize = Math.max(14, Math.min(34, size));
+    const ja = Math.max(11, Math.round(store.koSize * 0.62));
+    document.documentElement.style.setProperty('--ko-size', store.koSize + 'px');
+    document.documentElement.style.setProperty('--ja-size', ja + 'px');
+    $('fontSlider').value = String(store.koSize);
+    $('fontVal').textContent = String(store.koSize);
+    localStorage.setItem('ls_ko_size', String(store.koSize));
+    syncPip();
+  }
 
   $('dgKey').value = store.dgKey;
   $('dgModel').value = store.dgModel;
@@ -383,6 +486,7 @@
   $('showJa').checked = store.showJa;
   $('geminiField').style.display = store.trEngine === 'gemini' ? 'flex' : 'none';
   document.body.classList.toggle('hide-ja', !store.showJa);
+  applyFontSize(store.koSize);
 
   const toast = (msg) => {
     const t = $('toast'); t.textContent = msg; t.classList.add('show');
@@ -408,6 +512,10 @@
     document.body.classList.toggle('hide-ja', !store.showJa);
     syncPip();
   });
+  $('fontSlider').addEventListener('input', () => applyFontSize(parseInt($('fontSlider').value, 10)));
+  $('fontDown').addEventListener('click', () => applyFontSize(store.koSize - 2));
+  $('fontUp').addEventListener('click', () => applyFontSize(store.koSize + 2));
+
   $('saveSettingsBtn').addEventListener('click', () => {
     store.dgKey = $('dgKey').value.trim();
     store.dgModel = $('dgModel').value;
@@ -423,6 +531,50 @@
     store.glossary = $('glossaryInput').value;
     localStorage.setItem('ls_glossary_v2', store.glossary);
     toast('용어집 저장했어요');
+  });
+  $('resetGlossaryBtn').addEventListener('click', () => {
+    store.glossary = DEFAULT_GLOSSARY;
+    $('glossaryInput').value = DEFAULT_GLOSSARY;
+    localStorage.setItem('ls_glossary_v2', DEFAULT_GLOSSARY);
+    toast('기본 용어집 복원했어요');
+  });
+
+  // ntfy.sh relay helpers
+  const relayTopic = (id) => `livesub-jjoo-${id}`;
+  let lastPushInterimAt = 0;
+  function pushRelay(payload) {
+    if (isViewer || !store.roomId) return;
+    if (payload.type === 'interim') {
+      const now = Date.now();
+      if (now - lastPushInterimAt < 650) return;
+      lastPushInterimAt = now;
+    }
+    fetch(`https://ntfy.sh/${relayTopic(store.roomId)}`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }).catch(() => {});
+  }
+
+  // Share modal
+  function openShareModal() {
+    const url = `${location.origin}${location.pathname}?view=${store.roomId}`;
+    $('viewerUrlText').textContent = url;
+    $('qrImg').src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=4&data=${encodeURIComponent(url)}`;
+    $('shareModal').classList.add('show');
+  }
+  $('shareBtn').addEventListener('click', openShareModal);
+  $('closeShareBtn').addEventListener('click', () => $('shareModal').classList.remove('show'));
+  $('shareModal').addEventListener('click', (e) => { if (e.target === $('shareModal')) $('shareModal').classList.remove('show'); });
+  $('copyShareBtn').addEventListener('click', async () => {
+    const url = $('viewerUrlText').textContent;
+    await navigator.clipboard.writeText(url);
+    toast('아이패드 주소 복사했어요');
+  });
+  $('newRoomBtn').addEventListener('click', () => {
+    store.roomId = makeRoomId();
+    localStorage.setItem('ls_room_id', store.roomId);
+    openShareModal();
+    toast('새 주소로 바꿨어요');
   });
 
   function applyGlossary(text) {
@@ -470,7 +622,7 @@
   }
 
   // State
-  let stream = null, audioCtx = null, proc = null, ws = null, pipWin = null;
+  let stream = null, audioCtx = null, proc = null, ws = null, pipWin = null, sse = null;
   let startedAt = 0, timer = null;
   let interimJa = '', interimKo = '', interimTrBusy = false, lastInterimAt = 0;
   const finals = []; // { t, ms, ja, ko }
@@ -494,27 +646,31 @@
     const rem = ms % 1000;
     return `${String(Math.floor(s/3600)).padStart(2,'0')}:${String(Math.floor((s%3600)/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')},${String(rem).padStart(3,'0')}`;
   }
-
   function escapeHtml(s) {
     return (s || '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
   }
 
   function renderStage() {
     const stage = $('stage');
-    const items = finals.slice(-12);
+    const inner = $('stageInner');
+    const items = finals.slice(-30);
     if (!items.length && !interimJa) {
-      stage.innerHTML = `<div class="empty">크롬에서 <strong>탭 소리 잡기</strong>를 누르고<br/>유튜브 탭을 고르면(탭 오디오 공유 켜기) 바로 번역돼요.</div>`;
+      inner.innerHTML = isViewer
+        ? `<div class="empty">PC에서 <strong>탭 소리 잡기</strong>를 켜면<br/>여기에 자막이 자동으로 떠요.</div>`
+        : `<div class="empty">크롬에서 <strong>탭 소리 잡기</strong>를 누르고<br/>유튜브 탭을 고르면(탭 오디오 공유 켜기) 바로 번역돼요.</div>`;
       syncPip();
       return;
     }
+    const total = items.length + (interimJa ? 1 : 0);
     let html = items.map((it, i) => {
-      const prev = (i < items.length - 1 || interimJa) ? 'prev' : '';
-      return `<div class="stage-line ${prev}"><div class="ko">${escapeHtml(it.ko || it.ja)}</div><div class="ja">${escapeHtml(it.ja)}</div></div>`;
+      const dist = (total - 1) - i;
+      const cls = dist === 0 ? '' : (dist <= 2 ? 'prev' : 'older');
+      return `<div class="stage-line ${cls}"><div class="ko">${escapeHtml(it.ko || it.ja)}</div><div class="ja">${escapeHtml(it.ja)}</div></div>`;
     }).join('');
     if (interimJa) {
       html += `<div class="stage-line interim"><div class="ko">${escapeHtml(interimKo || '...')}</div><div class="ja">${escapeHtml(interimJa)}</div></div>`;
     }
-    stage.innerHTML = html;
+    inner.innerHTML = html;
     stage.scrollTop = stage.scrollHeight;
     syncPip();
   }
@@ -532,28 +688,29 @@
     if (!pipWin || pipWin.closed) return;
     const box = pipWin.document.getElementById('pipBox');
     if (!box) return;
+    const recent = finals.slice(-10);
     const lines = [];
-    const recent = finals.slice(-5);
-    if (interimJa) {
-      recent.forEach((it) => {
-        lines.push({ ko: it.ko || it.ja, ja: it.ja, prev: true });
-      });
-      lines.push({ ko: interimKo || '...', ja: interimJa, prev: false });
-    } else {
-      recent.forEach((it, i) => {
-        lines.push({ ko: it.ko || it.ja, ja: it.ja, prev: i < recent.length - 1 });
-      });
-    }
+    recent.forEach((it, i) => {
+      const isLast = !interimJa && i === recent.length - 1;
+      lines.push({ ko: it.ko || it.ja, ja: it.ja, cls: isLast ? 'cur' : (i >= recent.length - 2 ? 'prev' : 'older') });
+    });
+    if (interimJa) lines.push({ ko: interimKo || '...', ja: interimJa, cls: 'cur' });
     if (!lines.length) {
       box.innerHTML = `<div style="opacity:.45;font-size:14px">자막 대기 중…</div>`;
       return;
     }
-    box.innerHTML = lines.map((it, idx) =>
-      `<div style="opacity:${it.prev ? 0.52 : 1};margin-top:${idx === 0 ? 0 : 9}px;transition:opacity .2s">` +
-      `<div style="font-size:${it.prev ? 14.5 : 18}px;font-weight:${it.prev ? 500 : 600};line-height:1.36;word-break:keep-all">${escapeHtml(it.ko)}</div>` +
-      (store.showJa ? `<div style="font-size:11px;opacity:.56;margin-top:2px;line-height:1.32">${escapeHtml(it.ja)}</div>` : '') +
-      `</div>`
-    ).join('');
+    const curPx = Math.max(15, Math.round(store.koSize * 0.92));
+    const prevPx = Math.max(13, Math.round(curPx * 0.84));
+    const jaPx = Math.max(10.5, Math.round(curPx * 0.6));
+    box.innerHTML = lines.map((it, idx) => {
+      const op = it.cls === 'cur' ? 1 : (it.cls === 'prev' ? 0.56 : 0.34);
+      const px = it.cls === 'cur' ? curPx : prevPx;
+      const fw = it.cls === 'cur' ? 600 : 500;
+      return `<div style="opacity:${op};margin-top:${idx === 0 ? 0 : 9}px">` +
+        `<div style="font-size:${px}px;font-weight:${fw};line-height:1.36;word-break:keep-all">${escapeHtml(it.ko)}</div>` +
+        (store.showJa ? `<div style="font-size:${jaPx}px;opacity:.6;margin-top:2px;line-height:1.32">${escapeHtml(it.ja)}</div>` : '') +
+        `</div>`;
+    }).join('');
     pipWin.scrollTo({ top: pipWin.document.body.scrollHeight, behavior: 'auto' });
   }
 
@@ -564,12 +721,13 @@
       return;
     }
     if (pipWin && !pipWin.closed) { pipWin.close(); pipWin = null; return; }
-    pipWin = await documentPictureInPicture.requestWindow({ width: 620, height: 280 });
+    pipWin = await documentPictureInPicture.requestWindow({ width: 620, height: 320 });
     pipWin.document.head.innerHTML = `<style>
       html,body{margin:0;padding:0;background:#0b0d12;color:#f3f5f8;font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Malgun Gothic",sans-serif;height:100%}
-      body{padding:14px 18px;box-sizing:border-box;overflow-y:auto;display:flex;flex-direction:column;justify-content:flex-end}
+      body{padding:14px 18px;box-sizing:border-box;overflow-y:auto;display:flex;flex-direction:column}
+      #pipBox{margin-top:auto;width:100%}
     </style>`;
-    pipWin.document.body.innerHTML = `<div id="pipBox" style="width:100%"></div>`;
+    pipWin.document.body.innerHTML = `<div id="pipBox"></div>`;
     syncPip();
   });
 
@@ -581,7 +739,6 @@
     }
     return out;
   }
-
   function downsample(buffer, inRate, outRate) {
     if (outRate === inRate) return floatTo16BitPCM(buffer);
     const ratio = inRate / outRate;
@@ -595,6 +752,7 @@
     return out;
   }
 
+  // PC sender
   async function start() {
     if (!store.dgKey) {
       document.querySelector('[data-tab="settings"]').click();
@@ -613,7 +771,6 @@
         toast('공유 창에서 "탭 오디오도 공유"를 켜 주세요');
         return;
       }
-      // Keep display track ended handler
       stream.getTracks().forEach((tr) => tr.addEventListener('ended', stop));
 
       const url = `wss://api.deepgram.com/v1/listen?model=${encodeURIComponent(store.dgModel)}&language=ja&encoding=linear16&sample_rate=16000&channels=1&interim_results=true&punctuate=true&endpointing=700&smart_format=true`;
@@ -622,10 +779,10 @@
       ws.onopen = () => {
         startedAt = Date.now();
         timer = setInterval(() => { $('elapsed').textContent = fmt(Date.now() - startedAt); }, 500);
-        setStatus('live', '실시간 번역 중');
+        setStatus('live', '송출 중');
         $('startBtn').style.display = 'none';
         $('stopBtn').style.display = 'inline-flex';
-        toast('연결됐어요!');
+        toast('연결됐어요! 아이패드 연결도 바로 돼요');
       };
       ws.onerror = () => setStatus('err', '연결 오류');
       ws.onclose = () => { if (stream) stop(); };
@@ -646,6 +803,7 @@
           entry.ko = await translate(ja);
           renderStage();
           renderLog();
+          pushRelay({ type: 'final', t: entry.t, ms, ja, ko: entry.ko });
         } else {
           interimJa = ja;
           renderStage();
@@ -653,7 +811,11 @@
           if (!interimTrBusy && now - lastInterimAt > 450) {
             interimTrBusy = true; lastInterimAt = now;
             const ko = await translate(ja);
-            if (interimJa === ja) { interimKo = ko; renderStage(); }
+            if (interimJa === ja) {
+              interimKo = ko;
+              renderStage();
+              pushRelay({ type: 'interim', ja, ko });
+            }
             interimTrBusy = false;
           }
         }
@@ -691,8 +853,40 @@
     setStatus('', '대기');
   }
 
+  // iPad Viewer (SSE auto-connect)
+  function connectViewer() {
+    if (!isViewer) return;
+    if (sse) { try { sse.close(); } catch {} sse = null; }
+    setStatus('warn', '연결 중');
+    sse = new EventSource(`https://ntfy.sh/${relayTopic(viewRoom)}/sse?since=10m`);
+    sse.onopen = () => {
+      setStatus('live', '실시간 수신 중');
+      renderStage();
+    };
+    sse.onerror = () => setStatus('err', '재연결 중…');
+    sse.onmessage = (ev) => {
+      let msg;
+      try { msg = JSON.parse(ev.data); } catch { return; }
+      if (msg.event !== 'message' || !msg.message) return;
+      let payload;
+      try { payload = JSON.parse(msg.message); } catch { return; }
+      if (payload.type === 'final') {
+        interimJa = ''; interimKo = '';
+        finals.push({ t: payload.t || '', ms: payload.ms || 0, ja: payload.ja || '', ko: payload.ko || '' });
+        if (payload.t) $('elapsed').textContent = payload.t;
+        renderStage();
+        renderLog();
+      } else if (payload.type === 'interim') {
+        interimJa = payload.ja || '';
+        interimKo = payload.ko || '';
+        renderStage();
+      }
+    };
+  }
+
   $('startBtn').addEventListener('click', start);
   $('stopBtn').addEventListener('click', stop);
+  $('reconnectBtn').addEventListener('click', () => { connectViewer(); toast('다시 연결했어요'); });
 
   // Export / Copy
   $('copyLogBtn').addEventListener('click', async () => {
@@ -724,6 +918,11 @@
     renderStage(); renderLog();
     toast('기록 비웠어요');
   });
+
+  if (isViewer) {
+    renderStage();
+    connectViewer();
+  }
 })();
 </script>
 </body>
