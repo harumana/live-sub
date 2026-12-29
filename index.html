@@ -79,6 +79,18 @@
   button.sm { height: 28px; padding: 0 10px; font-size: 12px; }
   svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 
+  /* Remote YouTube bar (iPad viewer) */
+  .remote-bar {
+    display: flex; gap: 6px; align-items: center;
+  }
+  .remote-bar input {
+    flex: 1; height: 34px; border-radius: 999px;
+    padding: 0 14px; font-size: 12.5px;
+    background: var(--surface); border: 1px solid var(--line); color: var(--text);
+    outline: none;
+  }
+  .remote-bar input:focus { border-color: rgba(122,216,255,0.5); }
+
   /* Tabs */
   nav.tabs {
     display: flex; gap: 4px; padding: 3px;
@@ -236,6 +248,10 @@
       <div class="meter pc-only" title="입력 음량"><i id="meterBar"></i></div>
     </div>
     <div class="controls">
+      <button id="openPlayerBtn" class="pc-only" title="원격 전환용 유튜브 플레이어 탭 열기">
+        <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4"/><polygon points="10 9 15 12 10 15 10 9"/></svg>
+        유튜브 창
+      </button>
       <button id="shareBtn" class="pc-only" title="아이패드 사파리로 실시간 송출">
         <svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
         아이패드 연결
@@ -262,6 +278,13 @@
     <button data-tab="glossary" class="pc-only">용어집</button>
     <button data-tab="settings" class="pc-only">설정</button>
   </nav>
+
+  <form class="remote-bar viewer-only" id="remoteForm">
+    <input id="remoteUrlInput" type="text" placeholder="PC에서 틀 유튜브 링크 붙여넣기" />
+    <button class="primary sm" type="submit" style="height:34px;padding:0 13px">틀기</button>
+    <button class="sm" id="remotePauseBtn" type="button" style="height:34px" title="일시정지">⏸</button>
+    <button class="sm" id="remotePlayBtn" type="button" style="height:34px" title="재생">▶</button>
+  </form>
 
   <!-- LIVE -->
   <section class="panel active" id="panel-live">
@@ -471,7 +494,8 @@
 
   // State
   let stream = null, audioCtx = null, proc = null, ws = null, pipWin = null, sse = null;
-  let startedAt = 0, timer = null;
+  let startedAt = 0, timer = null, lastAudioAt = 0;
+  const SILENCE_LIMIT_MS = 5 * 60 * 1000;
   let interimJa = '', interimKo = '', interimTrBusy = false, lastInterimAt = 0;
   const finals = []; // { t, ms, ja, ko }
 
@@ -581,6 +605,9 @@
     $('qrImg').src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=4&data=${encodeURIComponent(url)}`;
     $('shareModal').classList.add('show');
   }
+  $('openPlayerBtn').addEventListener('click', () => {
+    window.open(`${location.origin}${location.pathname.replace(/[^/]*$/, '')}player.html?room=${encodeURIComponent(store.roomId)}`, '_blank');
+  });
   $('shareBtn').addEventListener('click', openShareModal);
   $('closeShareBtn').addEventListener('click', () => $('shareModal').classList.remove('show'));
   $('shareModal').addEventListener('click', (e) => { if (e.target === $('shareModal')) $('shareModal').classList.remove('show'); });
@@ -792,7 +819,21 @@
 
       ws.onopen = () => {
         startedAt = Date.now();
-        timer = setInterval(() => { $('elapsed').textContent = fmt(Date.now() - startedAt); }, 500);
+        lastAudioAt = Date.now();
+        timer = setInterval(() => {
+          const now = Date.now();
+          $('elapsed').textContent = fmt(now - startedAt);
+          const silentMs = now - lastAudioAt;
+          if (silentMs >= SILENCE_LIMIT_MS) {
+            pushRelay({ type: 'status', text: '무음 5분 지속 → 크레딧 보호 자동 종료됨' });
+            stop('무음 5분 자동 종료');
+            toast('무음이 5분 이어져서 크레딧 아끼려고 자동 중지했어요!');
+          } else if (silentMs >= 30000) {
+            setStatus('warn', `무음 대기 ${fmt(silentMs)} / 05:00`);
+          } else {
+            setStatus('live', '송출 중');
+          }
+        }, 500);
         setStatus('live', '송출 중');
         $('startBtn').style.display = 'none';
         $('stopBtn').style.display = 'inline-flex';
@@ -843,6 +884,7 @@
         let peak = 0;
         for (let i = 0; i < input.length; i += 8) peak = Math.max(peak, Math.abs(input[i]));
         $('meterBar').style.width = Math.min(100, Math.round(peak * 180)) + '%';
+        if (peak > 0.006) lastAudioAt = Date.now();
         if (ws && ws.readyState === WebSocket.OPEN) {
           ws.send(downsample(input, audioCtx.sampleRate, 16000).buffer);
         }
@@ -855,7 +897,7 @@
     }
   }
 
-  function stop() {
+  function stop(reason) {
     clearInterval(timer); timer = null;
     if (proc) { try { proc.disconnect(); } catch {} proc = null; }
     if (audioCtx) { try { audioCtx.close(); } catch {} audioCtx = null; }
@@ -864,7 +906,7 @@
     $('meterBar').style.width = '0%';
     $('startBtn').style.display = 'inline-flex';
     $('stopBtn').style.display = 'none';
-    setStatus('', '대기');
+    setStatus(reason ? 'warn' : '', reason || '대기');
   }
 
   // iPad Viewer (MQTT over WSS auto-connect)
@@ -904,6 +946,9 @@
         interimJa = payload.ja || '';
         interimKo = payload.ko || '';
         renderStage();
+      } else if (payload.type === 'status' && payload.text) {
+        setStatus('warn', payload.text);
+        toast(payload.text);
       }
     });
   }
@@ -911,6 +956,35 @@
   $('startBtn').addEventListener('click', start);
   $('stopBtn').addEventListener('click', stop);
   $('reconnectBtn').addEventListener('click', () => { connectViewer(); toast('다시 연결했어요'); });
+
+  function extractVideoId(input) {
+    if (!input) return null;
+    const str = input.trim();
+    if (/^[a-zA-Z0-9_-]{11}$/.test(str)) return str;
+    try {
+      const u = new URL(str.startsWith('http') ? str : 'https://' + str);
+      if (u.hostname.includes('youtu.be')) return u.pathname.replace('/', '').slice(0, 11);
+      const v = u.searchParams.get('v');
+      if (v) return v.slice(0, 11);
+      const m = u.pathname.match(/\/(live|embed|shorts)\/([a-zA-Z0-9_-]{11})/);
+      if (m) return m[2];
+    } catch {}
+    return null;
+  }
+  function sendRemoteCmd(payload) {
+    if (!isViewer || !sse || !sse.connected) return toast('먼저 연결된 상태에서 눌러 주세요');
+    sse.publish(`${relayTopic(viewRoom)}/cmd`, JSON.stringify(payload), { qos: 0 });
+  }
+  $('remoteForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const raw = $('remoteUrlInput').value.trim();
+    const videoId = extractVideoId(raw);
+    if (!videoId) return toast('유튜브 링크를 확인해 주세요');
+    sendRemoteCmd({ cmd: 'load', videoId, url: raw });
+    toast('PC로 영상 전환 요청 보냈어요!');
+  });
+  $('remotePauseBtn').addEventListener('click', () => { sendRemoteCmd({ cmd: 'pause' }); toast('일시정지 요청'); });
+  $('remotePlayBtn').addEventListener('click', () => { sendRemoteCmd({ cmd: 'play' }); toast('재생 요청'); });
 
   // Export / Copy
   $('copyLogBtn').addEventListener('click', async () => {
