@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="referrer" content="strict-origin-when-cross-origin" />
 <title>Live Sub Player — 원격 유튜브 플레이어</title>
 <style>
   :root {
@@ -96,6 +97,7 @@
 
   let player = null;
   let pendingVideoId = null;
+  let lastVideoId = '';
 
   function setStatus(cls, text) {
     $('dot').className = 'dot ' + cls;
@@ -124,22 +126,27 @@
   }
 
   function loadVideo(id) {
-    if (!id) { showErr('유튜브 영상 주소를 인식하지 못했어요.'); return; }
+    const clean = (id || '').trim();
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(clean)) {
+      showErr(`유튜브 영상 ID(11자리)를 확인해 주세요. (인식값: "${clean || '없음'}")`);
+      return;
+    }
+    lastVideoId = clean;
     showErr('');
     $('hint').style.display = 'none';
     if (!player || typeof player.loadVideoById !== 'function') {
-      pendingVideoId = id;
+      pendingVideoId = clean;
       return;
     }
-    player.loadVideoById(id);
-    setStatus('live', `재생 중 · ${id}`);
+    player.loadVideoById({ videoId: clean });
+    setStatus('live', `재생 중 · ${clean}`);
   }
 
   window.onYouTubeIframeAPIReady = () => {
     player = new YT.Player('ytPlayer', {
       width: '100%',
       height: '100%',
-      playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 },
+      playerVars: { autoplay: 1, playsinline: 1, rel: 0, origin: location.origin },
       events: {
         onReady: () => {
           if (pendingVideoId) { loadVideo(pendingVideoId); pendingVideoId = null; }
@@ -148,7 +155,7 @@
           if (e.data === 101 || e.data === 150) {
             showErr('이 방송은 유튜브 정책상 외부 재생(임베드)이 막혀 있어요. 멘겐·임베드 금지 영상은 일반 탭에서 열어 주세요.');
           } else {
-            showErr(`영상을 불러오지 못했어요 (코드 ${e.data}).`);
+            showErr(`영상을 불러오지 못했어요 (코드 ${e.data} · ID: ${lastVideoId || '없음'}).`);
           }
         },
       },
