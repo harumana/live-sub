@@ -369,6 +369,7 @@
 
 <div class="toast" id="toast"></div>
 
+<script src="https://unpkg.com/mqtt@5.10.3/dist/mqtt.min.js"></script>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -546,20 +547,31 @@
     toast('기본 용어집 복원했어요');
   });
 
-  // ntfy.sh relay helpers
-  const relayTopic = (id) => `livesub-jjoo-${id}`;
+  // MQTT over WSS relay (zero CORS issues, instant Chrome -> iPad Safari)
+  const relayTopic = (id) => `harumana/livesub/v1/${id}`;
+  let mqttClient = null;
   let lastPushInterimAt = 0;
+  function ensureSenderMqtt() {
+    if (isViewer || !window.mqtt) return null;
+    if (mqttClient) return mqttClient;
+    mqttClient = window.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+      clientId: 'ls-pc-' + Math.random().toString(16).slice(2, 10),
+      reconnectPeriod: 2000,
+      clean: true,
+    });
+    return mqttClient;
+  }
   function pushRelay(payload) {
     if (isViewer || !store.roomId) return;
     if (payload.type === 'interim') {
       const now = Date.now();
-      if (now - lastPushInterimAt < 650) return;
+      if (now - lastPushInterimAt < 500) return;
       lastPushInterimAt = now;
     }
-    fetch(`https://ntfy.sh/${relayTopic(store.roomId)}`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }).catch(() => {});
+    const c = ensureSenderMqtt();
+    if (c && c.connected) {
+      c.publish(relayTopic(store.roomId), JSON.stringify(payload), { qos: 0, retain: payload.type === 'final' });
+    }
   }
 
   // Share modal
@@ -784,7 +796,7 @@
         setStatus('live', '송출 중');
         $('startBtn').style.display = 'none';
         $('stopBtn').style.display = 'inline-flex';
-        toast('연결됐어요! 아이패드 연결도 바로 돼요');
+        ensureSenderMqtt(); toast('연결됐어요! 아이패드 연결도 바로 돼요');
       };
       ws.onerror = () => setStatus('err', '연결 오류');
       ws.onclose = () => { if (stream) stop(); };
@@ -855,25 +867,35 @@
     setStatus('', '대기');
   }
 
-  // iPad Viewer (SSE auto-connect)
+  // iPad Viewer (MQTT over WSS auto-connect)
   function connectViewer() {
     if (!isViewer) return;
-    if (sse) { try { sse.close(); } catch {} sse = null; }
+    if (sse) { try { sse.end(true); } catch {} sse = null; }
+    if (!window.mqtt) { setStatus('err', '모듈 로딩 실패'); return; }
     setStatus('warn', '연결 중');
-    sse = new EventSource(`https://ntfy.sh/${relayTopic(viewRoom)}/sse?since=10m`);
-    sse.onopen = () => {
-      setStatus('live', '실시간 수신 중');
-      renderStage();
-    };
-    sse.onerror = () => setStatus('err', '재연결 중…');
-    sse.onmessage = (ev) => {
-      let msg;
-      try { msg = JSON.parse(ev.data); } catch { return; }
-      if (msg.event !== 'message' || !msg.message) return;
+    const topic = relayTopic(viewRoom);
+    sse = window.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+      clientId: 'ls-ipad-' + Math.random().toString(16).slice(2, 10),
+      reconnectPeriod: 2000,
+      clean: true,
+    });
+    sse.on('connect', () => {
+      sse.subscribe(topic, (err) => {
+        if (!err) {
+          setStatus('live', '실시간 수신 중');
+          renderStage();
+        }
+      });
+    });
+    sse.on('reconnect', () => setStatus('warn', '재연결 중…'));
+    sse.on('error', () => setStatus('err', '연결 오류'));
+    sse.on('message', (_t, buf) => {
       let payload;
-      try { payload = JSON.parse(msg.message); } catch { return; }
+      try { payload = JSON.parse(buf.toString()); } catch { return; }
       if (payload.type === 'final') {
         interimJa = ''; interimKo = '';
+        const last = finals[finals.length - 1];
+        if (last && last.t === payload.t && last.ja === payload.ja) return;
         finals.push({ t: payload.t || '', ms: payload.ms || 0, ja: payload.ja || '', ko: payload.ko || '' });
         if (payload.t) $('elapsed').textContent = payload.t;
         renderStage();
@@ -883,7 +905,7 @@
         interimKo = payload.ko || '';
         renderStage();
       }
-    };
+    });
   }
 
   $('startBtn').addEventListener('click', start);
