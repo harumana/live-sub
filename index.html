@@ -374,6 +374,7 @@
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.search);
   const viewRoom = (params.get('view') || '').trim();
+  const sendRoom = (params.get('send') || '').trim();
   const isViewer = !!viewRoom;
   if (isViewer) document.body.classList.add('viewer');
 
@@ -463,7 +464,7 @@
     glossary: localStorage.getItem('ls_glossary_v2') || DEFAULT_GLOSSARY,
     showJa: localStorage.getItem('ls_show_ja') !== '0',
     koSize: Math.max(14, Math.min(34, parseInt(localStorage.getItem('ls_ko_size') || '20', 10) || 20)),
-    roomId: localStorage.getItem('ls_room_id') || makeRoomId(),
+    roomId: sendRoom || localStorage.getItem('ls_room_id') || makeRoomId(),
   };
   if (!isViewer) localStorage.setItem('ls_room_id', store.roomId);
 
