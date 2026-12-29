@@ -427,7 +427,7 @@
 
   function renderStage() {
     const stage = $('stage');
-    const items = finals.slice(-3);
+    const items = finals.slice(-4);
     if (!items.length && !interimJa) {
       stage.innerHTML = `<div class="empty">크롬에서 <strong>탭 소리 잡기</strong>를 누르고<br/>유튜브 탭을 고르면(탭 오디오 공유 켜기) 바로 번역돼요.</div>`;
       syncPip();
@@ -457,15 +457,29 @@
     if (!pipWin || pipWin.closed) return;
     const box = pipWin.document.getElementById('pipBox');
     if (!box) return;
-    const last = interimJa
-      ? { ko: interimKo || '...', ja: interimJa }
-      : finals[finals.length - 1];
-    if (!last) {
+    const lines = [];
+    const recent = finals.slice(-2);
+    if (interimJa) {
+      if (recent.length) {
+        const lastFinal = recent[recent.length - 1];
+        lines.push({ ko: lastFinal.ko || lastFinal.ja, ja: lastFinal.ja, prev: true });
+      }
+      lines.push({ ko: interimKo || '...', ja: interimJa, prev: false });
+    } else {
+      recent.forEach((it, i) => {
+        lines.push({ ko: it.ko || it.ja, ja: it.ja, prev: i < recent.length - 1 });
+      });
+    }
+    if (!lines.length) {
       box.innerHTML = `<div style="opacity:.45;font-size:14px">자막 대기 중…</div>`;
       return;
     }
-    box.innerHTML = `<div style="font-size:20px;font-weight:600;line-height:1.35;word-break:keep-all">${escapeHtml(last.ko)}</div>` +
-      (store.showJa ? `<div style="font-size:12px;opacity:.58;margin-top:4px;line-height:1.35">${escapeHtml(last.ja)}</div>` : '');
+    box.innerHTML = lines.map((it) =>
+      `<div style="opacity:${it.prev ? 0.5 : 1};margin-top:${it.prev ? 0 : 8}px;transition:opacity .2s">` +
+      `<div style="font-size:${it.prev ? 15.5 : 19}px;font-weight:600;line-height:1.35;word-break:keep-all">${escapeHtml(it.ko)}</div>` +
+      (store.showJa ? `<div style="font-size:11.5px;opacity:.58;margin-top:2px;line-height:1.35">${escapeHtml(it.ja)}</div>` : '') +
+      `</div>`
+    ).join('');
   }
 
   // Document Picture-in-Picture (Chrome desktop)
@@ -475,9 +489,9 @@
       return;
     }
     if (pipWin && !pipWin.closed) { pipWin.close(); pipWin = null; return; }
-    pipWin = await documentPictureInPicture.requestWindow({ width: 560, height: 120 });
+    pipWin = await documentPictureInPicture.requestWindow({ width: 600, height: 180 });
     pipWin.document.head.innerHTML = `<style>
-      body{margin:0;padding:14px 18px;background:#0b0d12;color:#f3f5f8;font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Malgun Gothic",sans-serif;display:flex;align-items:center;height:100vh;box-sizing:border-box;overflow:hidden}
+      body{margin:0;padding:12px 18px;background:#0b0d12;color:#f3f5f8;font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Malgun Gothic",sans-serif;display:flex;align-items:flex-end;height:100vh;box-sizing:border-box;overflow:hidden}
     </style>`;
     pipWin.document.body.innerHTML = `<div id="pipBox" style="width:100%"></div>`;
     syncPip();
@@ -526,7 +540,7 @@
       // Keep display track ended handler
       stream.getTracks().forEach((tr) => tr.addEventListener('ended', stop));
 
-      const url = `wss://api.deepgram.com/v1/listen?model=${encodeURIComponent(store.dgModel)}&language=ja&encoding=linear16&sample_rate=16000&channels=1&interim_results=true&punctuate=true&endpointing=350&smart_format=true`;
+      const url = `wss://api.deepgram.com/v1/listen?model=${encodeURIComponent(store.dgModel)}&language=ja&encoding=linear16&sample_rate=16000&channels=1&interim_results=true&punctuate=true&endpointing=700&smart_format=true`;
       ws = new WebSocket(url, ['token', store.dgKey]);
 
       ws.onopen = () => {
