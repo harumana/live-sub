@@ -584,6 +584,18 @@
       reconnectPeriod: 2000,
       clean: true,
     });
+    mqttClient.on('connect', () => {
+      mqttClient.subscribe(`${relayTopic(store.roomId)}/cmd`);
+    });
+    mqttClient.on('message', (_t, buf) => {
+      let msg;
+      try { msg = JSON.parse(buf.toString()); } catch { return; }
+      if ((msg.cmd === 'load' || msg.cmd === 'play') && stream && pausedForSilence && !dgConnecting) {
+        connectDeepgram(true);
+      } else if (msg.cmd === 'pause' && stream && !pausedForSilence) {
+        enterSilencePause();
+      }
+    });
     return mqttClient;
   }
   function pushRelay(payload) {
