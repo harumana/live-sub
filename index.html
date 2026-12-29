@@ -83,6 +83,15 @@
   .remote-bar {
     display: flex; gap: 6px; align-items: center;
   }
+  .url-wrap { position: relative; flex: 1; display: flex; align-items: center; min-width: 0; }
+  .url-wrap input { width: 100%; padding-right: 32px !important; }
+  .url-clear {
+    position: absolute; right: 6px; width: 22px; height: 22px; border-radius: 50%;
+    border: none; background: rgba(255,255,255,0.16); color: rgba(255,255,255,0.85);
+    font-size: 13px; line-height: 1; display: none; align-items: center; justify-content: center;
+    cursor: pointer; padding: 0;
+  }
+  .url-clear.show { display: inline-flex; }
   .remote-bar input {
     flex: 1; height: 34px; border-radius: 999px;
     padding: 0 14px; font-size: 12.5px;
@@ -280,7 +289,7 @@
   </nav>
 
   <form class="remote-bar viewer-only" id="remoteForm">
-    <input id="remoteUrlInput" type="text" placeholder="PC에서 틀 유튜브 링크 붙여넣기" />
+    <div class="url-wrap"><input id="remoteUrlInput" type="search" inputmode="url" placeholder="PC에서 틀 유튜브 링크 붙여넣기" /><button type="button" class="url-clear" id="remoteUrlClear" aria-label="입력 지우기">×</button></div>
     <button class="primary sm" type="submit" style="height:34px;padding:0 13px">틀기</button>
     <button class="sm" id="remotePauseBtn" type="button" style="height:34px" title="일시정지">⏸</button>
     <button class="sm" id="remotePlayBtn" type="button" style="height:34px" title="재생">▶</button>
@@ -402,6 +411,7 @@
   const isViewer = !!viewRoom;
   if (isViewer) document.body.classList.add('viewer');
 
+  const RETENTION_MS = 10 * 60 * 1000; // 10분 지난 자막 기록 자동 삭제
   const DEFAULT_GLOSSARY = [
     '緋八マナ=히바치 마나',
     '緋八=히바치',
@@ -871,9 +881,10 @@
       const isFinal = !!data.is_final;
       if (isFinal) {
         const ms = Date.now() - startedAt;
-        const entry = { t: fmt(ms), ms, ja, ko: '' };
+        const entry = { t: fmt(ms), ms, at: Date.now(), ja, ko: '' };
         interimJa = ''; interimKo = '';
         finals.push(entry);
+        pruneOldFinals(false);
         renderStage();
         entry.ko = await translate(ja);
         renderStage();
@@ -1008,7 +1019,8 @@
         interimJa = ''; interimKo = '';
         const last = finals[finals.length - 1];
         if (last && last.t === payload.t && last.ja === payload.ja) return;
-        finals.push({ t: payload.t || '', ms: payload.ms || 0, ja: payload.ja || '', ko: payload.ko || '' });
+        finals.push({ t: payload.t || '', ms: payload.ms || 0, at: Date.now(), ja: payload.ja || '', ko: payload.ko || '' });
+        pruneOldFinals(false);
         if (payload.t) $('elapsed').textContent = payload.t;
         renderStage();
         renderLog();
@@ -1055,6 +1067,22 @@
   });
   $('remotePauseBtn').addEventListener('click', () => { sendRemoteCmd({ cmd: 'pause' }); toast('일시정지 요청'); });
   $('remotePlayBtn').addEventListener('click', () => { sendRemoteCmd({ cmd: 'play' }); toast('재생 요청'); });
+
+  // 입력한 링크 한 번에 지우기 버튼
+  const ruInput = $('remoteUrlInput');
+  const ruClear = $('remoteUrlClear');
+  function syncRemoteClear() { ruClear.classList.toggle('show', !!ruInput.value.length); }
+  ruInput.addEventListener('input', syncRemoteClear);
+  ruClear.addEventListener('click', () => { ruInput.value = ''; syncRemoteClear(); ruInput.focus(); });
+
+  // 10분 지난 자막 자동 삭제
+  function pruneOldFinals(rerender = true) {
+    const cutoff = Date.now() - RETENTION_MS;
+    const before = finals.length;
+    while (finals.length && (finals[0].at || 0) < cutoff) finals.shift();
+    if (rerender && finals.length !== before) { renderStage(); renderLog(); }
+  }
+  setInterval(() => pruneOldFinals(true), 30000);
 
   // Export / Copy
   $('copyLogBtn').addEventListener('click', async () => {

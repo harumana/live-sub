@@ -33,6 +33,15 @@
   .dot.err { background: var(--danger); }
   .status { font-size: 12px; color: var(--muted); }
   form { display: flex; gap: 6px; flex: 1; min-width: 240px; }
+  .url-wrap { position: relative; flex: 1; display: flex; align-items: center; min-width: 0; }
+  .url-wrap input { width: 100%; padding-right: 32px; }
+  .url-clear {
+    position: absolute; right: 6px; width: 22px; height: 22px; border-radius: 50%;
+    border: none; background: rgba(255,255,255,0.16); color: rgba(255,255,255,0.85);
+    font-size: 13px; line-height: 1; display: none; align-items: center; justify-content: center;
+    cursor: pointer; padding: 0;
+  }
+  .url-clear.show { display: inline-flex; }
   input {
     flex: 1; height: 34px; background: var(--surface);
     border: 1px solid var(--line); border-radius: 999px;
@@ -72,7 +81,7 @@
       <span class="status" id="status">연결 중…</span>
     </div>
     <form id="localForm">
-      <input id="urlInput" type="text" placeholder="유튜브 링크 직접 붙여넣기 (아이패드에서도 변경 가능)" />
+      <div class="url-wrap"><input id="urlInput" type="text" placeholder="유튜브 링크 직접 붙여넣기 (아이패드에서도 변경 가능)" /><button type="button" class="url-clear" id="urlClear" aria-label="입력 지우기">×</button></div>
       <button type="submit">틀기</button>
     </form>
   </header>
@@ -161,6 +170,12 @@
       },
     });
   };
+
+  const uInput = $('urlInput');
+  const uClear = $('urlClear');
+  function syncClear() { uClear.classList.toggle('show', !!uInput.value.length); }
+  uInput.addEventListener('input', syncClear);
+  uClear.addEventListener('click', () => { uInput.value = ''; syncClear(); uInput.focus(); });
 
   $('localForm').addEventListener('submit', (e) => {
     e.preventDefault();
