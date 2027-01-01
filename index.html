@@ -3,139 +3,185 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>Live Sub — 실시간 일→한 자막</title>
+<meta name="referrer" content="strict-origin-when-cross-origin" />
+<title>Live Sub</title>
 <style>
   :root {
     --bg: #0b0d12;
-    --surface: rgba(255, 255, 255, 0.05);
+    --surface: rgba(255, 255, 255, 0.045);
     --surface-hover: rgba(255, 255, 255, 0.09);
-    --line: rgba(255, 255, 255, 0.09);
+    --line: rgba(255, 255, 255, 0.08);
     --text: #f3f5f8;
     --muted: rgba(243, 245, 248, 0.56);
     --dim: rgba(243, 245, 248, 0.34);
     --accent: #7ad8ff;
     --accent-soft: rgba(122, 216, 255, 0.14);
     --danger: #ff7b82;
+    --danger-soft: rgba(255, 123, 130, 0.14);
     --ok: #6ee7a8;
+    --warn: #ffd166;
     --ko-size: 20px;
     --ja-size: 13px;
+    --vmax: 42dvh;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body {
-    margin: 0; padding: 0; height: 100%;
-    background: radial-gradient(1200px 600px at 15% -10%, rgba(122,216,255,0.09), transparent 55%),
-                radial-gradient(900px 500px at 90% 110%, rgba(140,122,255,0.07), transparent 60%),
-                var(--bg);
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    background:
+      radial-gradient(1100px 560px at 12% -12%, rgba(122, 216, 255, 0.085), transparent 58%),
+      radial-gradient(900px 520px at 92% 112%, rgba(140, 122, 255, 0.07), transparent 62%),
+      var(--bg);
     color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
     letter-spacing: -0.015em;
+    -webkit-font-smoothing: antialiased;
   }
   .app {
     display: flex; flex-direction: column;
     height: 100vh; height: 100dvh;
-    max-width: 1040px; margin: 0 auto;
-    padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+    max-width: 1120px; margin: 0 auto;
+    padding: calc(12px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom));
     gap: 10px;
   }
-  body.viewer .pc-only { display: none !important; }
-  body:not(.viewer) .viewer-only { display: none !important; }
+  body:not(.mode-send) .send-only { display: none !important; }
+  body:not(.mode-view) .view-only { display: none !important; }
 
   /* Header */
   header {
     display: flex; align-items: center; justify-content: space-between;
-    gap: 8px; padding: 2px; flex-wrap: wrap;
+    gap: 10px; flex-wrap: wrap; min-height: 34px;
   }
-  .brand {
-    display: flex; align-items: center; gap: 9px;
-    font-size: 15.5px; font-weight: 600;
-  }
+  .brand { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; min-width: 0; }
   .dot {
-    width: 8px; height: 8px; border-radius: 50%;
+    width: 8px; height: 8px; border-radius: 50%; flex: none;
     background: var(--dim); transition: background .25s, box-shadow .25s;
   }
-  .dot.live { background: var(--ok); box-shadow: 0 0 0 4px rgba(110,231,168,0.16); }
-  .dot.warn { background: #ffd166; }
+  .dot.live { background: var(--ok); box-shadow: 0 0 0 4px rgba(110, 231, 168, 0.16); }
+  .dot.warn { background: var(--warn); }
   .dot.err { background: var(--danger); }
-  .status-text { font-size: 12px; font-weight: 400; color: var(--muted); }
+  .status-text {
+    font-size: 11.5px; font-weight: 400; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .meter {
+    height: 3px; width: 46px; background: rgba(255, 255, 255, 0.08);
+    border-radius: 99px; overflow: hidden; flex: none;
+  }
+  .meter > i {
+    display: block; height: 100%; width: 0%;
+    background: var(--ok); transition: width .08s linear;
+  }
+  .head-right { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 
-  .controls { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-  button {
-    appearance: none; border: 1px solid var(--line);
+  nav.mode-tabs {
+    display: flex; gap: 2px; padding: 3px; margin-right: 4px;
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  }
+  nav.mode-tabs button {
+    border: none; background: transparent; height: 28px; padding: 0 15px;
+    color: var(--muted); font-size: 12.5px; font-weight: 500;
+    border-radius: 999px; cursor: pointer; transition: background .18s, color .18s;
+  }
+  nav.mode-tabs button.active { background: rgba(255, 255, 255, 0.11); color: var(--text); }
+  nav.mode-tabs button:hover:not(.active) { color: var(--text); }
+
+  button { font: inherit; color: inherit; }
+  .pill {
+    appearance: none; border: none;
     background: var(--surface); color: var(--text);
-    border-radius: 999px; height: 34px; padding: 0 13px;
-    font: inherit; font-size: 12.5px; font-weight: 500;
-    display: inline-flex; align-items: center; gap: 6px;
-    cursor: pointer; transition: background .15s, border-color .15s, transform .08s;
-    backdrop-filter: blur(18px);
+    box-shadow: inset 0 0 0 1px var(--line);
+    border-radius: 999px; height: 34px; padding: 0 14px;
+    font-size: 12.5px; font-weight: 500;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    cursor: pointer; transition: background .15s, transform .08s;
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    white-space: nowrap; flex: none;
   }
-  button:hover { background: var(--surface-hover); }
-  button:active { transform: scale(0.97); }
-  button.primary {
-    background: var(--accent-soft); border-color: rgba(122,216,255,0.38); color: #dff5ff;
+  .pill:hover { background: var(--surface-hover); }
+  .pill:active { transform: scale(0.97); }
+  .pill.primary { background: var(--accent-soft); box-shadow: inset 0 0 0 1px rgba(122, 216, 255, 0.34); color: #dff5ff; }
+  .pill.danger { background: var(--danger-soft); box-shadow: inset 0 0 0 1px rgba(255, 123, 130, 0.34); color: #ffd4d6; }
+  .pill.icon { width: 34px; padding: 0; }
+  .pill.sm { height: 28px; padding: 0 10px; font-size: 12px; }
+  .icon-btn {
+    appearance: none; border: none; background: transparent; color: var(--muted);
+    width: 34px; height: 34px; border-radius: 50%; flex: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background .15s, color .15s, transform .08s;
   }
-  button.danger {
-    background: rgba(255,123,130,0.14); border-color: rgba(255,123,130,0.4); color: #ffd4d6;
+  .icon-btn:hover { background: var(--surface); color: var(--text); }
+  .icon-btn:active { transform: scale(0.95); }
+  svg {
+    width: 15px; height: 15px; stroke: currentColor; fill: none;
+    stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none;
   }
-  button.sm { height: 28px; padding: 0 10px; font-size: 12px; }
-  svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 
-  /* Remote YouTube bar (iPad viewer) */
-  .remote-bar {
-    display: flex; gap: 6px; align-items: center;
-  }
+  /* URL row */
+  .url-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .url-wrap { position: relative; flex: 1; display: flex; align-items: center; min-width: 0; }
-  .url-wrap input { width: 100%; padding-right: 32px !important; }
+  .url-wrap input {
+    width: 100%; height: 34px; border-radius: 999px; padding: 0 34px 0 14px;
+    font: inherit; font-size: 12.5px; color: var(--text);
+    background: var(--surface); border: none; box-shadow: inset 0 0 0 1px var(--line);
+    outline: none; transition: box-shadow .15s;
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  }
+  .url-wrap input::placeholder { color: var(--dim); }
+  .url-wrap input:focus { box-shadow: inset 0 0 0 1px rgba(122, 216, 255, 0.45); }
+  .url-wrap input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
   .url-clear {
-    position: absolute; right: 6px; width: 22px; height: 22px; border-radius: 50%;
-    border: none; background: rgba(255,255,255,0.16); color: rgba(255,255,255,0.85);
-    font-size: 13px; line-height: 1; display: none; align-items: center; justify-content: center;
-    cursor: pointer; padding: 0;
+    position: absolute; right: 6px; width: 22px; height: 22px; border: none; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.8); padding: 0;
+    display: none; align-items: center; justify-content: center; cursor: pointer;
   }
   .url-clear.show { display: inline-flex; }
-  .remote-bar input {
-    flex: 1; height: 34px; border-radius: 999px;
-    padding: 0 14px; font-size: 12.5px;
-    background: var(--surface); border: 1px solid var(--line); color: var(--text);
-    outline: none;
-  }
-  .remote-bar input:focus { border-color: rgba(122,216,255,0.5); }
+  .url-clear svg { width: 11px; height: 11px; stroke-width: 2.1; }
 
-  /* Tabs */
-  nav.tabs {
-    display: flex; gap: 4px; padding: 3px;
-    background: rgba(255,255,255,0.035); border-radius: 999px;
-    width: fit-content;
-  }
-  nav.tabs button {
-    border: none; background: transparent; height: 29px; padding: 0 13px;
-    color: var(--muted); font-size: 12.5px;
-  }
-  nav.tabs button.active {
-    background: rgba(255,255,255,0.11); color: var(--text);
-  }
+  /* Mode panes */
+  .pane { display: none; flex: 1; min-height: 0; flex-direction: column; gap: 10px; }
+  body.mode-view .pane-view, body.mode-send .pane-send { display: flex; }
 
-  /* Panels */
-  .panel { display: none; flex: 1; min-height: 0; flex-direction: column; gap: 10px; }
-  .panel.active { display: flex; }
+  /* Video */
+  .video-shell { display: flex; justify-content: center; min-height: 0; }
+  .video-box {
+    position: relative; width: 100%; aspect-ratio: 16 / 9;
+    border-radius: 20px; overflow: hidden; background: #000;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  }
+  .video-shell .video-box { width: min(100%, calc(42vh * 16 / 9)); width: min(100%, calc(var(--vmax) * 16 / 9)); }
+  #ytView, #ytSend {
+    position: absolute; inset: 0; width: 100% !important; height: 100% !important; border: 0;
+  }
+  .hint {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    text-align: center; color: var(--dim); font-size: 12.5px; line-height: 1.6;
+    padding: 16px; pointer-events: none;
+  }
+  .err {
+    display: none; position: absolute; left: 12px; right: 12px; bottom: 12px;
+    padding: 9px 12px; border-radius: 14px; font-size: 12px; line-height: 1.45; text-align: left;
+    background: rgba(20, 24, 33, 0.88); color: #ffd4d6;
+    box-shadow: inset 0 0 0 1px rgba(255, 123, 130, 0.32);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  }
+  .err.show { display: block; }
 
-  /* Live caption stage — stacked upward */
+  /* Caption stage — stacked upward */
   .stage {
     flex: 1; min-height: 0;
     display: flex; flex-direction: column;
-    gap: 10px; padding: 18px 22px;
-    background: var(--surface);
+    padding: 16px 20px;
+    background: rgba(255, 255, 255, 0.028);
     border-radius: 22px;
-    backdrop-filter: blur(24px);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.045);
+    backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
     overflow-y: auto;
   }
-  .stage-inner {
-    margin-top: auto;
-    display: flex; flex-direction: column; gap: 12px;
-  }
-  .stage-line {
-    display: flex; flex-direction: column; gap: 3px;
-    transition: opacity .2s ease;
-  }
+  .stage-inner { margin-top: auto; display: flex; flex-direction: column; gap: 11px; }
+  .stage.is-empty .stage-inner { margin-top: 0; flex: 1; }
+  .stage-line { display: flex; flex-direction: column; gap: 3px; transition: opacity .2s ease; }
   .stage-line.prev { opacity: 0.56; }
   .stage-line.older { opacity: 0.34; }
   .stage-line.interim { opacity: 0.84; }
@@ -147,269 +193,318 @@
   .stage-line.prev .ko, .stage-line.older .ko { font-weight: 500; }
   .ja {
     font-size: var(--ja-size);
-    color: var(--muted); line-height: 1.38;
+    color: var(--muted); line-height: 1.38; word-break: keep-all;
   }
   .hide-ja .ja { display: none; }
   .empty {
-    color: var(--dim); font-size: 14px; text-align: center;
-    margin: auto 0; line-height: 1.75;
+    color: var(--dim); font-size: 13.5px; text-align: center;
+    margin: auto 0; line-height: 1.7;
   }
 
-  /* Bottom bar */
-  .toolbar {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 12px; flex-wrap: wrap; padding: 0 4px;
+  body.cap-only #viewForm, body.cap-only #viewShell { display: none !important; }
+
+  /* Send layout */
+  .send-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .send-bar .url-row { flex: 1 1 320px; }
+  .send-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+  @media (max-height: 500px) and (orientation: landscape) {
+    :root { --vmax: 40dvh; }
   }
-  .inline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .toggle { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--muted); cursor: pointer; }
-  .toggle input { accent-color: var(--accent); width: 15px; height: 15px; }
+
+  /* Dock */
+  .dock {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 0 3px; min-height: 32px;
+  }
+  .toggle {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 12px; color: var(--muted); cursor: pointer; user-select: none;
+  }
+  .toggle input { accent-color: var(--accent); width: 14px; height: 14px; margin: 0; }
   .size-ctrl { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
-  .size-ctrl input[type="range"] { width: 88px; accent-color: var(--accent); }
+  .size-ctrl input[type="range"] { width: 84px; accent-color: var(--accent); }
+  .size-ctrl .val { min-width: 22px; font-variant-numeric: tabular-nums; }
+  .dock-right { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+  .elapsed { font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
 
-  /* Log */
-  .log-list {
-    flex: 1; min-height: 0; overflow-y: auto;
-    display: flex; flex-direction: column; gap: 1px;
-    padding: 6px 4px;
+  /* Overlays / sheets */
+  .overlay {
+    position: fixed; inset: 0; z-index: 40;
+    display: none; align-items: center; justify-content: center; padding: 18px;
+    background: rgba(4, 6, 10, 0.55);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   }
-  .log-row {
-    display: grid; grid-template-columns: 52px 1fr; gap: 10px;
-    padding: 9px 12px; border-radius: 12px;
-  }
-  .log-row:hover { background: rgba(255,255,255,0.035); }
-  .log-ts { font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; padding-top: 3px; }
-  .log-ko { font-size: 14.5px; font-weight: 500; line-height: 1.45; }
-  .log-ja { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.38; }
-  .row-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
-
-  /* Cards & fields */
-  .card {
-    background: var(--surface); border-radius: 18px; padding: 18px;
+  .overlay.show { display: flex; }
+  .overlay.bottom { align-items: flex-end; padding: 0; }
+  .sheet {
+    width: min(560px, 100%); max-height: min(86dvh, 760px);
     display: flex; flex-direction: column; gap: 14px;
-    backdrop-filter: blur(20px);
+    background: rgba(20, 24, 33, 0.88);
+    backdrop-filter: blur(30px) saturate(140%); -webkit-backdrop-filter: blur(30px) saturate(140%);
+    border-radius: 26px; padding: 18px 18px 20px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 24px 60px rgba(0, 0, 0, 0.4);
   }
+  .overlay.bottom .sheet {
+    width: min(640px, 100%);
+    border-radius: 26px 26px 0 0;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+  #logOverlay .sheet { height: min(84dvh, 720px); }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; }
+  .sheet-head h3 { margin: 0; font-size: 15.5px; font-weight: 600; }
+  .sheet-body { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; min-height: 0; }
   .field { display: flex; flex-direction: column; gap: 6px; }
-  .field label { font-size: 12px; color: var(--muted); }
+  .field label { font-size: 11.5px; color: var(--muted); }
   input[type="text"], input[type="password"], select, textarea {
-    width: 100%; background: rgba(255,255,255,0.06);
-    border: 1px solid var(--line); border-radius: 12px;
-    color: var(--text); font: inherit; font-size: 13.5px;
-    padding: 10px 12px; outline: none;
+    width: 100%; background: rgba(255, 255, 255, 0.05); border: none;
+    box-shadow: inset 0 0 0 1px var(--line);
+    border-radius: 12px; color: var(--text); font: inherit; font-size: 13px;
+    padding: 10px 12px; outline: none; transition: box-shadow .15s;
   }
-  input:focus, select:focus, textarea:focus { border-color: rgba(122,216,255,0.5); }
-  textarea { resize: vertical; min-height: 220px; font-size: 13px; line-height: 1.6; }
+  input:focus, select:focus, textarea:focus { box-shadow: inset 0 0 0 1px rgba(122, 216, 255, 0.45); }
+  select {
+    appearance: none; -webkit-appearance: none; padding-right: 32px;
+    background-image: linear-gradient(45deg, transparent 50%, rgba(243, 245, 248, 0.5) 50%),
+                      linear-gradient(135deg, rgba(243, 245, 248, 0.5) 50%, transparent 50%);
+    background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
+    background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
+  }
+  textarea { resize: vertical; min-height: 180px; font-size: 12.5px; line-height: 1.6; }
+  .sheet-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; flex: none; }
 
-  /* Meter */
-  .meter {
-    height: 3px; width: 52px; background: rgba(255,255,255,0.08);
-    border-radius: 99px; overflow: hidden;
-  }
-  .meter > i {
-    display: block; height: 100%; width: 0%;
-    background: var(--ok); transition: width .08s linear;
-  }
-
-  /* Modal */
-  .modal-back {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.62);
-    backdrop-filter: blur(10px);
-    display: none; align-items: center; justify-content: center;
-    padding: 20px; z-index: 40;
-  }
-  .modal-back.show { display: flex; }
-  .modal {
-    width: min(380px, 100%); background: rgba(20, 24, 33, 0.96);
-    border: 1px solid var(--line); border-radius: 22px;
-    padding: 22px; display: flex; flex-direction: column; gap: 14px;
-    align-items: center; text-align: center;
-  }
-  .modal h3 { margin: 0; font-size: 16px; font-weight: 600; }
-  .modal p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
   .qr-box {
-    background: #fff; padding: 12px; border-radius: 16px;
+    background: #fff; padding: 12px; border-radius: 18px; align-self: center;
     display: flex; align-items: center; justify-content: center;
   }
-  .qr-box img { width: 184px; height: 184px; display: block; }
+  .qr-box img { width: 178px; height: 178px; display: block; }
   .url-pill {
-    width: 100%; background: rgba(255,255,255,0.06);
-    border-radius: 10px; padding: 9px 12px;
-    font-size: 11.5px; color: var(--muted);
-    word-break: break-all; user-select: all;
+    width: 100%; background: rgba(255, 255, 255, 0.05); border-radius: 12px;
+    padding: 10px 12px; font-size: 11.5px; color: var(--muted);
+    word-break: break-all; user-select: all; text-align: center;
   }
 
+  /* Log */
+  .log-actions { display: flex; gap: 6px; flex-wrap: wrap; flex: none; }
+  .log-list { display: flex; flex-direction: column; gap: 1px; overflow-y: auto; min-height: 0; flex: 1; padding: 2px; }
+  .log-row { display: grid; grid-template-columns: 46px 1fr; gap: 10px; padding: 8px 6px; }
+  .log-ts { font-size: 10.5px; color: var(--dim); font-variant-numeric: tabular-nums; padding-top: 3px; }
+  .log-ko { font-size: 14px; font-weight: 500; line-height: 1.45; }
+  .log-ja { font-size: 11.5px; color: var(--muted); margin-top: 2px; line-height: 1.38; }
+
   .toast {
-    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-    background: rgba(22, 26, 35, 0.94); color: var(--text);
+    position: fixed; bottom: calc(20px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+    background: rgba(22, 26, 35, 0.92); color: var(--text);
     padding: 9px 16px; border-radius: 999px; font-size: 12.5px;
-    border: 1px solid var(--line); backdrop-filter: blur(16px);
+    box-shadow: inset 0 0 0 1px var(--line);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
     opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 60;
+    white-space: nowrap;
   }
   .toast.show { opacity: 1; }
+
+  @media (min-width: 900px) {
+    .overlay.bottom { align-items: center; padding: 24px; }
+    .overlay.bottom .sheet { border-radius: 26px; padding-bottom: 20px; }
+    .overlay.bottom .sheet { width: min(560px, 100%); }
+    #logOverlay .sheet { width: min(640px, 100%); }
+  }
 </style>
 </head>
-<body>
+<body class="mode-view">
 <div class="app">
   <header>
     <div class="brand">
       <span class="dot" id="statusDot"></span>
       <span>Live Sub</span>
       <span class="status-text" id="statusText">대기</span>
-      <div class="meter pc-only" title="입력 음량"><i id="meterBar"></i></div>
+      <div class="meter send-only" title="입력 음량"><i id="meterBar"></i></div>
     </div>
-    <div class="controls">
-      <button id="openPlayerBtn" class="pc-only" title="원격 전환용 유튜브 플레이어 탭 열기">
-        <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4"/><polygon points="10 9 15 12 10 15 10 9"/></svg>
-        유튜브 창
+    <div class="head-right">
+      <nav class="mode-tabs" aria-label="모드">
+        <button type="button" data-mode="view">보기</button>
+        <button type="button" data-mode="send">송출</button>
+      </nav>
+      <button type="button" class="icon-btn view-only" id="reconnectBtn" title="다시 연결" aria-label="다시 연결">
+        <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg>
       </button>
-      <button id="shareBtn" class="pc-only" title="아이패드 사파리로 실시간 송출">
-        <svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-        아이패드 연결
+      <button type="button" class="icon-btn" id="logBtn" title="기록" aria-label="기록">
+        <svg viewBox="0 0 24 24"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><circle cx="4.5" cy="6" r=".6"/><circle cx="4.5" cy="12" r=".6"/><circle cx="4.5" cy="18" r=".6"/></svg>
       </button>
-      <button id="pipBtn" class="pc-only" title="항상 위 작은 자막 창">
-        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><rect x="11" y="10" width="8" height="6" rx="1"/></svg>
-        미니 창
+      <button type="button" class="icon-btn send-only" id="settingsBtn" title="설정" aria-label="설정">
+        <svg viewBox="0 0 24 24"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2.1"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2.1"/></svg>
       </button>
-      <button id="startBtn" class="primary pc-only">
-        <svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-        탭 소리 잡기
-      </button>
-      <button id="stopBtn" class="danger pc-only" style="display:none">
-        <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
-        중지
-      </button>
-      <button id="reconnectBtn" class="viewer-only sm">다시 연결</button>
     </div>
   </header>
 
-  <nav class="tabs">
-    <button class="active" data-tab="live">자막</button>
-    <button data-tab="log">기록</button>
-    <button data-tab="glossary" class="pc-only">용어집</button>
-    <button data-tab="settings" class="pc-only">설정</button>
-  </nav>
-
-  <form class="remote-bar viewer-only" id="remoteForm">
-    <div class="url-wrap"><input id="remoteUrlInput" type="search" inputmode="url" placeholder="PC에서 틀 유튜브 링크 붙여넣기" /><button type="button" class="url-clear" id="remoteUrlClear" aria-label="입력 지우기">×</button></div>
-    <button class="primary sm" type="submit" style="height:34px;padding:0 13px">틀기</button>
-    <button class="sm" id="remotePauseBtn" type="button" style="height:34px" title="일시정지">⏸</button>
-    <button class="sm" id="remotePlayBtn" type="button" style="height:34px" title="재생">▶</button>
-  </form>
-
-  <!-- LIVE -->
-  <section class="panel active" id="panel-live">
-    <div class="stage" id="stage">
-      <div class="stage-inner" id="stageInner">
-        <div class="empty" id="emptyState">
-          크롬에서 <strong>탭 소리 잡기</strong>를 누르고<br/>유튜브 탭을 고르면(탭 오디오 공유 켜기) 바로 번역돼요.
-        </div>
+  <!-- 보기 -->
+  <section class="pane pane-view" id="viewApp">
+    <form class="url-row" id="viewForm" autocomplete="off">
+      <div class="url-wrap">
+        <input id="viewUrlInput" type="search" inputmode="url" placeholder="유튜브 링크" aria-label="유튜브 링크" />
+        <button type="button" class="url-clear" id="viewUrlClear" aria-label="입력 지우기"><svg viewBox="0 0 24 24"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+      </div>
+      <button class="pill primary" type="submit">틀기</button>
+      <button class="pill icon" type="button" id="viewPauseBtn" title="일시정지" aria-label="일시정지"><svg viewBox="0 0 24 24"><line x1="9" y1="5" x2="9" y2="19"/><line x1="15" y1="5" x2="15" y2="19"/></svg></button>
+      <button class="pill icon" type="button" id="viewPlayBtn" title="재생" aria-label="재생"><svg viewBox="0 0 24 24"><polygon points="8 5 19 12 8 19 8 5"/></svg></button>
+    </form>
+    <div class="video-shell" id="viewShell">
+      <div class="video-box">
+        <div class="yt" id="ytView"></div>
+        <div class="hint" id="viewHint">유튜브 링크를 넣으면 여기에 틀어져요</div>
+        <div class="err" id="viewErr"></div>
       </div>
     </div>
-    <div class="toolbar">
-      <div class="inline">
-        <label class="toggle"><input type="checkbox" id="showJa" checked /> 일본어 원문</label>
-        <div class="size-ctrl">
-          <span>글씨</span>
-          <button class="sm" id="fontDown" type="button">A-</button>
-          <input type="range" id="fontSlider" min="14" max="34" step="1" value="20" />
-          <button class="sm" id="fontUp" type="button">A+</button>
-          <span id="fontVal" style="min-width:28px">20</span>
-        </div>
-      </div>
-      <span class="status-text" id="elapsed">00:00</span>
-    </div>
+    <div class="stage" id="viewStage"><div class="stage-inner"></div></div>
   </section>
 
-  <!-- LOG -->
-  <section class="panel" id="panel-log">
-    <div class="row-actions">
-      <button id="copyLogBtn">
-        <svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
-        복사
+  <!-- 송출 -->
+  <section class="pane pane-send" id="sendApp">
+    <div class="send-bar">
+      <form class="url-row" id="sendForm" autocomplete="off">
+        <div class="url-wrap">
+          <input id="sendUrlInput" type="search" inputmode="url" placeholder="유튜브 링크" aria-label="유튜브 링크" />
+          <button type="button" class="url-clear" id="sendUrlClear" aria-label="입력 지우기"><svg viewBox="0 0 24 24"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+        </div>
+        <button class="pill primary" type="submit">틀기</button>
+        <button class="pill icon" type="button" id="sendPauseBtn" title="일시정지" aria-label="일시정지"><svg viewBox="0 0 24 24"><line x1="9" y1="5" x2="9" y2="19"/><line x1="15" y1="5" x2="15" y2="19"/></svg></button>
+        <button class="pill icon" type="button" id="sendPlayBtn" title="재생" aria-label="재생"><svg viewBox="0 0 24 24"><polygon points="8 5 19 12 8 19 8 5"/></svg></button>
+      </form>
+      <div class="send-actions">
+        <button type="button" class="pill icon" id="shareBtn" title="아이패드 QR" aria-label="아이패드 QR">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3"/><path d="M20 14v.01"/><path d="M14 20v.01"/><path d="M17 20h4"/></svg>
+        </button>
+        <button type="button" class="pill icon" id="pipBtn" title="미니 창" aria-label="미니 창">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><rect x="11" y="10" width="8" height="6" rx="1"/></svg>
+        </button>
+        <button type="button" class="pill primary" id="startBtn">
+          <svg viewBox="0 0 24 24"><path d="M4 10v4"/><path d="M8 7v10"/><path d="M12 4v16"/><path d="M16 8v8"/><path d="M20 11v2"/></svg>
+          탭 소리 잡기
+        </button>
+        <button type="button" class="pill danger" id="stopBtn" style="display:none">
+          <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
+          중지
+        </button>
+      </div>
+    </div>
+    <div class="video-shell" id="sendShell">
+      <div class="video-box">
+        <div class="yt" id="ytSend"></div>
+        <div class="hint" id="sendHint">유튜브 링크를 넣고 틀기</div>
+        <div class="err" id="sendErr"></div>
+      </div>
+    </div>
+    <div class="stage" id="sendStage"><div class="stage-inner"></div></div>
+  </section>
+
+  <div class="dock">
+    <label class="toggle"><input type="checkbox" id="showJa" checked />일본어 원문</label>
+    <div class="size-ctrl">
+      <span>글씨</span>
+      <button type="button" class="pill sm" id="fontDown" aria-label="글씨 작게">A−</button>
+      <input type="range" id="fontSlider" min="14" max="34" step="1" value="20" aria-label="글씨 크기" />
+      <button type="button" class="pill sm" id="fontUp" aria-label="글씨 크게">A+</button>
+      <span class="val" id="fontVal">20</span>
+    </div>
+    <div class="dock-right">
+      <span class="elapsed" id="elapsed">00:00</span>
+      <button type="button" class="pill sm view-only" id="capOnlyBtn" aria-pressed="false">
+        <svg id="capOnlyIcon" viewBox="0 0 24 24"><path d="M9 4H4v5"/><path d="M15 4h5v5"/><path d="M9 20H4v-5"/><path d="M15 20h5v-5"/></svg>
+        <span id="capOnlyLabel">자막만 크게</span>
       </button>
-      <button id="exportTxtBtn">TXT</button>
-      <button id="exportSrtBtn">SRT</button>
-      <button id="clearLogBtn" class="danger">비우기</button>
     </div>
-    <div class="card" style="flex:1; min-height:0; padding:6px;">
-      <div class="log-list" id="logList">
-        <div class="empty">아직 기록된 자막이 없어요.</div>
-      </div>
-    </div>
-  </section>
+  </div>
+</div>
 
-  <!-- GLOSSARY -->
-  <section class="panel pc-only" id="panel-glossary">
-    <div class="card" style="flex:1; min-height:0;">
-      <div class="field" style="flex:1; min-height:0;">
-        <label>원문/번역 치환 사전 (한 줄에 하나: 찾을말=바꿀말)</label>
-        <textarea id="glossaryInput" style="flex:1;"></textarea>
-      </div>
-      <div class="row-actions">
-        <button id="resetGlossaryBtn">기본값 복원</button>
-        <button id="saveGlossaryBtn" class="primary">저장</button>
-      </div>
+<!-- 설정 -->
+<div class="overlay bottom" id="settingsOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="설정">
+    <div class="sheet-head">
+      <h3>설정</h3>
+      <button type="button" class="icon-btn" data-close="settingsOverlay" aria-label="닫기"><svg viewBox="0 0 24 24"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
     </div>
-  </section>
-
-  <!-- SETTINGS -->
-  <section class="panel pc-only" id="panel-settings">
-    <div class="card">
+    <div class="sheet-body">
       <div class="field">
-        <label>Deepgram API 키 (브라우저 로컬에만 저장)</label>
+        <label for="dgKey">Deepgram API 키</label>
         <input type="password" id="dgKey" placeholder="키 붙여넣기" autocomplete="off" />
       </div>
       <div class="field">
-        <label>Deepgram 모델</label>
+        <label for="dgModel">Deepgram 모델</label>
         <select id="dgModel">
-          <option value="nova-3">nova-3 (추천 · 일본어 실시간)</option>
+          <option value="nova-3">nova-3</option>
           <option value="nova-2">nova-2</option>
         </select>
       </div>
       <div class="field">
-        <label>한국어 번역 방식</label>
+        <label for="trEngine">번역</label>
         <select id="trEngine">
-          <option value="gtx">무료 빠른 번역 (Google GTX)</option>
-          <option value="gemini">Gemini Flash (자연스러운 문맥 · 키 필요)</option>
-          <option value="none">번역 끄기 (일본어 원문만)</option>
+          <option value="gtx">Google 번역</option>
+          <option value="gemini">Gemini Flash</option>
+          <option value="none">일본어 원문만</option>
         </select>
       </div>
       <div class="field" id="geminiField" style="display:none">
-        <label>Gemini API 키 (선택)</label>
+        <label for="geminiKey">Gemini API 키</label>
         <input type="password" id="geminiKey" placeholder="AIza..." autocomplete="off" />
       </div>
-      <div class="row-actions">
-        <button id="saveSettingsBtn" class="primary">설정 저장</button>
+      <div class="field">
+        <label for="glossaryInput">용어집 (찾을말=바꿀말)</label>
+        <textarea id="glossaryInput"></textarea>
+      </div>
+      <div class="sheet-actions" style="justify-content:space-between">
+        <button type="button" class="pill" id="resetGlossaryBtn">기본값 복원</button>
+        <button type="button" class="pill primary" id="saveSettingsBtn">저장</button>
       </div>
     </div>
-  </section>
+  </div>
 </div>
 
-<!-- iPad Share Modal -->
-<div class="modal-back" id="shareModal">
-  <div class="modal">
-    <h3>아이패드에서 바로 보기</h3>
-    <p>아이패드 카메라로 QR을 찍거나 주소를 열어 두면, 코드 입력 없이 자막이 실시간으로 떠요.</p>
-    <div class="qr-box"><img id="qrImg" alt="iPad QR" /></div>
-    <div class="url-pill" id="viewerUrlText"></div>
-    <div class="row-actions" style="width:100%; justify-content:center;">
-      <button id="copyShareBtn" class="primary">주소 복사</button>
-      <button id="newRoomBtn">주소 새로고침</button>
-      <button id="closeShareBtn">닫기</button>
+<!-- 기록 -->
+<div class="overlay bottom" id="logOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="기록">
+    <div class="sheet-head">
+      <h3>기록</h3>
+      <button type="button" class="icon-btn" data-close="logOverlay" aria-label="닫기"><svg viewBox="0 0 24 24"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
     </div>
+    <div class="log-actions">
+      <button type="button" class="pill sm" id="copyLogBtn">복사</button>
+      <button type="button" class="pill sm" id="exportTxtBtn">TXT</button>
+      <button type="button" class="pill sm" id="exportSrtBtn">SRT</button>
+      <button type="button" class="pill sm danger" id="clearLogBtn">비우기</button>
+    </div>
+    <div class="sheet-body" style="flex:1">
+      <div class="log-list" id="logList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 아이패드 QR -->
+<div class="overlay" id="shareOverlay">
+  <div class="sheet" style="width:min(360px,100%); align-items:center; text-align:center" role="dialog" aria-modal="true" aria-label="아이패드에서 열기">
+    <div class="sheet-head" style="width:100%">
+      <h3>아이패드에서 열기</h3>
+      <button type="button" class="icon-btn" data-close="shareOverlay" aria-label="닫기"><svg viewBox="0 0 24 24"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+    </div>
+    <div class="qr-box"><img id="qrImg" alt="" /></div>
+    <div class="url-pill" id="viewerUrlText"></div>
+    <button type="button" class="pill primary" id="copyShareBtn" style="width:100%">주소 복사</button>
   </div>
 </div>
 
 <div class="toast" id="toast"></div>
 
 <script src="https://unpkg.com/mqtt@5.10.3/dist/mqtt.min.js"></script>
+<script src="https://www.youtube.com/iframe_api"></script>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.search);
-  const viewRoom = (params.get('view') || '').trim();
-  const sendRoom = (params.get('send') || '').trim();
-  const isViewer = !!viewRoom;
-  if (isViewer) document.body.classList.add('viewer');
+  const pSend = (params.get('send') || '').trim();
+  const pView = (params.get('view') || '').trim();
+  const pRoom = (params.get('room') || '').trim();
+  const DEFAULT_ROOM = 'jjoo-82941';
+  const roomId = pSend || pView || pRoom || DEFAULT_ROOM;
+  let mode = pSend ? 'send' : ((pView || pRoom) ? 'view' : (localStorage.getItem('ls_mode') === 'send' ? 'send' : 'view'));
+  try { localStorage.setItem('ls_room_id', roomId); } catch {}
 
   const RETENTION_MS = 10 * 60 * 1000; // 10분 지난 자막 기록 자동 삭제
   const DEFAULT_GLOSSARY = [
@@ -488,12 +583,6 @@
     '푸룬푸룬=탱글탱글'
   ].join('\n');
 
-  function makeRoomId() {
-    const arr = new Uint8Array(12);
-    crypto.getRandomValues(arr);
-    return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
-  }
-
   const store = {
     dgKey: localStorage.getItem('ls_dg_key') || '',
     dgModel: localStorage.getItem('ls_dg_model') || 'nova-3',
@@ -512,154 +601,55 @@
     })(),
     showJa: localStorage.getItem('ls_show_ja') !== '0',
     koSize: Math.max(14, Math.min(34, parseInt(localStorage.getItem('ls_ko_size') || '20', 10) || 20)),
-    roomId: sendRoom || localStorage.getItem('ls_room_id') || makeRoomId(),
+    capOnly: localStorage.getItem('ls_cap_only') === '1',
   };
-  if (!isViewer) localStorage.setItem('ls_room_id', store.roomId);
 
   // State
-  let stream = null, audioCtx = null, proc = null, ws = null, pipWin = null, sse = null;
+  let stream = null, audioCtx = null, proc = null, ws = null, pipWin = null;
   let startedAt = 0, timer = null, lastAudioAt = 0;
   let pausedForSilence = false, dgConnecting = false;
   const SILENCE_LIMIT_MS = 5 * 60 * 1000;
   let interimJa = '', interimKo = '', interimTrBusy = false, lastInterimAt = 0;
-  const finals = []; // { t, ms, ja, ko }
+  const finals = []; // { t, ms, at, ja, ko }
 
-  function applyFontSize(size) {
-    store.koSize = Math.max(14, Math.min(34, size));
-    const ja = Math.max(11, Math.round(store.koSize * 0.62));
-    document.documentElement.style.setProperty('--ko-size', store.koSize + 'px');
-    document.documentElement.style.setProperty('--ja-size', ja + 'px');
-    $('fontSlider').value = String(store.koSize);
-    $('fontVal').textContent = String(store.koSize);
-    localStorage.setItem('ls_ko_size', String(store.koSize));
-    syncPip();
-  }
-
-  $('dgKey').value = store.dgKey;
-  $('dgModel').value = store.dgModel;
-  $('trEngine').value = store.trEngine;
-  $('geminiKey').value = store.geminiKey;
-  $('glossaryInput').value = store.glossary;
-  $('showJa').checked = store.showJa;
-  $('geminiField').style.display = store.trEngine === 'gemini' ? 'flex' : 'none';
-  document.body.classList.toggle('hide-ja', !store.showJa);
-  applyFontSize(store.koSize);
-
-  const toast = (msg) => {
-    const t = $('toast'); t.textContent = msg; t.classList.add('show');
-    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200);
-  };
-
-  // Tabs
-  document.querySelectorAll('nav.tabs button').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('nav.tabs button').forEach((b) => b.classList.remove('active'));
-      document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
-      btn.classList.add('active');
-      $('panel-' + btn.dataset.tab).classList.add('active');
-    });
-  });
-
-  $('trEngine').addEventListener('change', () => {
-    $('geminiField').style.display = $('trEngine').value === 'gemini' ? 'flex' : 'none';
-  });
-  $('showJa').addEventListener('change', () => {
-    store.showJa = $('showJa').checked;
-    localStorage.setItem('ls_show_ja', store.showJa ? '1' : '0');
-    document.body.classList.toggle('hide-ja', !store.showJa);
-    syncPip();
-  });
-  $('fontSlider').addEventListener('input', () => applyFontSize(parseInt($('fontSlider').value, 10)));
-  $('fontDown').addEventListener('click', () => applyFontSize(store.koSize - 2));
-  $('fontUp').addEventListener('click', () => applyFontSize(store.koSize + 2));
-
-  $('saveSettingsBtn').addEventListener('click', () => {
-    store.dgKey = $('dgKey').value.trim();
-    store.dgModel = $('dgModel').value;
-    store.trEngine = $('trEngine').value;
-    store.geminiKey = $('geminiKey').value.trim();
-    localStorage.setItem('ls_dg_key', store.dgKey);
-    localStorage.setItem('ls_dg_model', store.dgModel);
-    localStorage.setItem('ls_tr_engine', store.trEngine);
-    localStorage.setItem('ls_gemini_key', store.geminiKey);
-    toast('저장했어요');
-  });
-  $('saveGlossaryBtn').addEventListener('click', () => {
-    store.glossary = $('glossaryInput').value;
-    localStorage.setItem('ls_glossary_v2', store.glossary);
-    toast('용어집 저장했어요');
-  });
-  $('resetGlossaryBtn').addEventListener('click', () => {
-    store.glossary = DEFAULT_GLOSSARY;
-    $('glossaryInput').value = DEFAULT_GLOSSARY;
-    localStorage.setItem('ls_glossary_v2', DEFAULT_GLOSSARY);
-    toast('기본 용어집 복원했어요');
-  });
-
-  // MQTT over WSS relay (zero CORS issues, instant Chrome -> iPad Safari)
-  const relayTopic = (id) => `harumana/livesub/v1/${id}`;
   let mqttClient = null;
   let lastPushInterimAt = 0;
-  function ensureSenderMqtt() {
-    if (isViewer || !window.mqtt) return null;
-    if (mqttClient) return mqttClient;
-    mqttClient = window.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
-      clientId: 'ls-pc-' + Math.random().toString(16).slice(2, 10),
-      reconnectPeriod: 2000,
-      clean: true,
-    });
-    mqttClient.on('connect', () => {
-      mqttClient.subscribe(`${relayTopic(store.roomId)}/cmd`);
-    });
-    mqttClient.on('message', (_t, buf) => {
-      let msg;
-      try { msg = JSON.parse(buf.toString()); } catch { return; }
-      if ((msg.cmd === 'load' || msg.cmd === 'play') && stream && pausedForSilence && !dgConnecting) {
-        connectDeepgram(true);
-      } else if (msg.cmd === 'pause' && stream && !pausedForSilence) {
-        enterSilencePause();
-      }
-    });
-    return mqttClient;
-  }
-  function pushRelay(payload) {
-    if (isViewer || !store.roomId) return;
-    if (payload.type === 'interim') {
-      const now = Date.now();
-      if (now - lastPushInterimAt < 500) return;
-      lastPushInterimAt = now;
-    }
-    const c = ensureSenderMqtt();
-    if (c && c.connected) {
-      c.publish(relayTopic(store.roomId), JSON.stringify(payload), { qos: 0, retain: payload.type === 'final' });
-    }
-  }
+  const clientTag = Math.random().toString(16).slice(2, 10);
+  const relayTopic = () => `harumana/livesub/v1/${roomId}`;
+  const cmdTopic = () => `harumana/livesub/v1/${roomId}/cmd`;
 
-  // Share modal
-  function openShareModal() {
-    const url = `${location.origin}${location.pathname}?view=${store.roomId}`;
-    $('viewerUrlText').textContent = url;
-    $('qrImg').src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=4&data=${encodeURIComponent(url)}`;
-    $('shareModal').classList.add('show');
-  }
-  $('openPlayerBtn').addEventListener('click', () => {
-    window.open(`${location.origin}${location.pathname.replace(/[^/]*$/, '')}player.html?room=${encodeURIComponent(store.roomId)}`, '_blank');
-  });
-  $('shareBtn').addEventListener('click', openShareModal);
-  $('closeShareBtn').addEventListener('click', () => $('shareModal').classList.remove('show'));
-  $('shareModal').addEventListener('click', (e) => { if (e.target === $('shareModal')) $('shareModal').classList.remove('show'); });
-  $('copyShareBtn').addEventListener('click', async () => {
-    const url = $('viewerUrlText').textContent;
-    await navigator.clipboard.writeText(url);
-    toast('아이패드 주소 복사했어요');
-  });
-  $('newRoomBtn').addEventListener('click', () => {
-    store.roomId = makeRoomId();
-    localStorage.setItem('ls_room_id', store.roomId);
-    openShareModal();
-    toast('새 주소로 바꿨어요');
-  });
+  const hosts = {
+    view: { key: 'view', box: 'ytView', hint: 'viewHint', err: 'viewErr', input: 'viewUrlInput', clear: 'viewUrlClear', player: null, ready: false, pending: null, currentId: '' },
+    send: { key: 'send', box: 'ytSend', hint: 'sendHint', err: 'sendErr', input: 'sendUrlInput', clear: 'sendUrlClear', player: null, ready: false, pending: null, currentId: '' },
+  };
+  let ytApiReady = false;
 
+  // ---------- utilities ----------
+  function setStatus(cls, text) {
+    $('statusDot').className = 'dot ' + cls;
+    $('statusText').textContent = text;
+  }
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+  function fmt(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    return h > 0
+      ? `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
+      : `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+  }
+  function fmtSrt(ms) {
+    const s = Math.floor(ms / 1000);
+    const rem = ms % 1000;
+    return `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')},${String(rem).padStart(3, '0')}`;
+  }
+  function escapeHtml(s) {
+    return (s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
   function applyGlossary(text) {
     if (!text) return text;
     let out = text;
@@ -674,6 +664,275 @@
     return out;
   }
 
+  // ---------- font / captions prefs ----------
+  function applyFontSize(size) {
+    store.koSize = Math.max(14, Math.min(34, size));
+    const ja = Math.max(11, Math.round(store.koSize * 0.62));
+    document.documentElement.style.setProperty('--ko-size', store.koSize + 'px');
+    document.documentElement.style.setProperty('--ja-size', ja + 'px');
+    $('fontSlider').value = String(store.koSize);
+    $('fontVal').textContent = String(store.koSize);
+    localStorage.setItem('ls_ko_size', String(store.koSize));
+    syncPip();
+  }
+
+  const EXPAND_ICON = '<path d="M9 4H4v5"/><path d="M15 4h5v5"/><path d="M9 20H4v-5"/><path d="M15 20h5v-5"/>';
+  const SHRINK_ICON = '<path d="M4 9h5V4"/><path d="M20 9h-5V4"/><path d="M4 15h5v5"/><path d="M20 15h-5v5"/>';
+  function applyCapOnly(on) {
+    store.capOnly = !!on;
+    document.body.classList.toggle('cap-only', store.capOnly);
+    localStorage.setItem('ls_cap_only', store.capOnly ? '1' : '0');
+    $('capOnlyIcon').innerHTML = store.capOnly ? SHRINK_ICON : EXPAND_ICON;
+    $('capOnlyLabel').textContent = store.capOnly ? '영상 보기' : '자막만 크게';
+    $('capOnlyBtn').setAttribute('aria-pressed', store.capOnly ? 'true' : 'false');
+  }
+
+  // ---------- overlays ----------
+  function openOverlay(id) { $(id).classList.add('show'); }
+  function closeOverlay(id) { $(id).classList.remove('show'); }
+  function closeAllOverlays() { document.querySelectorAll('.overlay.show').forEach((o) => o.classList.remove('show')); }
+
+  // ---------- relay helpers ----------
+  function pushRelay(payload) {
+    if (!roomId) return;
+    if (payload.type === 'interim') {
+      const now = Date.now();
+      if (now - lastPushInterimAt < 500) return;
+      lastPushInterimAt = now;
+    }
+    const c = mqttClient;
+    if (c && c.connected) {
+      c.publish(relayTopic(), JSON.stringify({ ...payload, from: clientTag }), { qos: 0, retain: payload.type === 'final' });
+    }
+  }
+  function publishCmd(payload) {
+    const c = mqttClient;
+    if (!c || !c.connected) return false;
+    c.publish(cmdTopic(), JSON.stringify({ ...payload, from: clientTag }), { qos: 0 });
+    return true;
+  }
+  function handleRelayData(payload) {
+    if (payload.type === 'final') {
+      interimJa = ''; interimKo = '';
+      const last = finals[finals.length - 1];
+      if (last && last.t === payload.t && last.ja === payload.ja) return;
+      finals.push({ t: payload.t || '', ms: payload.ms || 0, at: Date.now(), ja: payload.ja || '', ko: payload.ko || '' });
+      pruneOldFinals(false);
+      if (payload.t) $('elapsed').textContent = payload.t;
+      renderStage();
+      renderLog();
+    } else if (payload.type === 'interim') {
+      interimJa = payload.ja || '';
+      interimKo = payload.ko || '';
+      renderStage();
+    } else if (payload.type === 'status' && payload.text) {
+      setStatus('warn', payload.text);
+      toast(payload.text);
+    }
+  }
+
+  // ---------- YouTube embeds ----------
+  function extractVideoId(input) {
+    if (!input) return null;
+    const str = input.trim();
+    if (/^[a-zA-Z0-9_-]{11}$/.test(str)) return str;
+    try {
+      const u = new URL(str.startsWith('http') ? str : 'https://' + str);
+      if (u.hostname.includes('youtu.be')) return u.pathname.replace('/', '').slice(0, 11);
+      const v = u.searchParams.get('v');
+      if (v) return v.slice(0, 11);
+      const m = u.pathname.match(/\/(live|embed|shorts)\/([a-zA-Z0-9_-]{11})/);
+      if (m) return m[2];
+    } catch {}
+    return null;
+  }
+  function showHostErr(host, msg) {
+    const el = $(host.err);
+    if (!el) return;
+    if (!msg) { el.classList.remove('show'); el.textContent = ''; return; }
+    el.textContent = msg; el.classList.add('show');
+  }
+  function ensurePlayer(host) {
+    if (host.player || !ytApiReady) return host.player;
+    if (!$(host.box)) return null;
+    host.player = new YT.Player(host.box, {
+      width: '100%',
+      height: '100%',
+      playerVars: { autoplay: 1, playsinline: 1, rel: 0, origin: location.origin },
+      events: {
+        onReady: () => {
+          host.ready = true;
+          if (host.pending) {
+            const id = host.pending; host.pending = null;
+            host.player.loadVideoById({ videoId: id });
+          }
+        },
+        onError: (e) => {
+          if (e.data === 101 || e.data === 150) {
+            showHostErr(host, '이 영상은 임베드 재생이 막혀 있어요. 일반 탭에서 열어 주세요.');
+          } else {
+            showHostErr(host, `영상을 불러오지 못했어요 (코드 ${e.data} · ID: ${host.currentId || '없음'})`);
+          }
+        },
+      },
+    });
+    return host.player;
+  }
+  function loadVideo(host, id) {
+    const clean = (id || '').trim();
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(clean)) {
+      showHostErr(host, '유튜브 링크를 확인해 주세요');
+      return;
+    }
+    host.currentId = clean;
+    showHostErr(host, '');
+    const hint = $(host.hint);
+    if (hint) hint.style.display = 'none';
+    if (host.ready && host.player && typeof host.player.loadVideoById === 'function') {
+      host.player.loadVideoById({ videoId: clean });
+    } else {
+      host.pending = clean;
+      ensurePlayer(host);
+    }
+  }
+  function pauseHost(host) {
+    if (host.player && typeof host.player.pauseVideo === 'function') host.player.pauseVideo();
+  }
+  function playHost(host) {
+    if (host.player && typeof host.player.playVideo === 'function') host.player.playVideo();
+  }
+  window.onYouTubeIframeAPIReady = () => {
+    ytApiReady = true;
+    Object.values(hosts).forEach((h) => { if (h.pending) ensurePlayer(h); });
+  };
+
+  function setUrlInput(key, val) {
+    const h = hosts[key];
+    const inp = $(h.input);
+    if (!inp) return;
+    inp.value = val || '';
+    $(h.clear).classList.toggle('show', !!inp.value.length);
+  }
+
+  function handleRemoteCmd(msg) {
+    const host = hosts[mode];
+    if (msg.cmd === 'load' && (msg.videoId || msg.url)) {
+      const id = msg.videoId || extractVideoId(msg.url);
+      if (!id) return;
+      if (msg.url) setUrlInput(mode, msg.url);
+      loadVideo(host, id);
+      if (mode === 'send' && stream && pausedForSilence && !dgConnecting) connectDeepgram(true);
+    } else if (msg.cmd === 'pause') {
+      pauseHost(host);
+      if (mode === 'send' && stream && !pausedForSilence) enterSilencePause();
+    } else if (msg.cmd === 'play') {
+      playHost(host);
+      if (mode === 'send' && stream && pausedForSilence && !dgConnecting) connectDeepgram(true);
+    }
+  }
+
+  // ---------- MQTT relay ----------
+  function connectRelay() {
+    if (mqttClient) { const old = mqttClient; mqttClient = null; try { old.end(true); } catch {} }
+    if (!window.mqtt) { setStatus('err', '모듈 오류'); return; }
+    if (mode === 'view') setStatus('warn', '연결 중');
+    const c = window.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+      clientId: 'ls-' + (mode === 'send' ? 'send-' : 'view-') + Math.random().toString(16).slice(2, 10),
+      reconnectPeriod: 2000,
+      clean: true,
+    });
+    mqttClient = c;
+    c.on('connect', () => {
+      if (c !== mqttClient) return;
+      const topics = [relayTopic(), cmdTopic()];
+      topics.forEach((tp) => c.subscribe(tp, (err) => {
+        if (err || c !== mqttClient) return;
+        if (mode === 'view' && tp === relayTopic()) setStatus('live', '실시간 수신 중');
+      }));
+    });
+    c.on('reconnect', () => { if (c === mqttClient && mode === 'view') setStatus('warn', '재연결 중'); });
+    c.on('error', () => { if (c === mqttClient) setStatus('err', '연결 오류'); });
+    c.on('message', (tp, buf) => {
+      if (c !== mqttClient) return;
+      let msg;
+      try { msg = JSON.parse(buf.toString()); } catch { return; }
+      if (msg.from && msg.from === clientTag) return;
+      if (tp === cmdTopic()) { handleRemoteCmd(msg); return; }
+      if (tp === relayTopic()) handleRelayData(msg);
+    });
+  }
+
+  // ---------- rendering ----------
+  function renderStage() {
+    const items = finals.slice(-30);
+    let html;
+    if (!items.length && !interimJa) {
+      html = mode === 'view'
+        ? `<div class="empty">송출이 시작되면 여기에 자막이 떠요</div>`
+        : `<div class="empty">유튜브 링크를 틀고 탭 소리 잡기를 누르면 여기에 자막이 떠요</div>`;
+    } else {
+      const total = items.length + (interimJa ? 1 : 0);
+      html = items.map((it, i) => {
+        const dist = (total - 1) - i;
+        const cls = dist === 0 ? '' : (dist <= 2 ? 'prev' : 'older');
+        return `<div class="stage-line ${cls}"><div class="ko">${escapeHtml(it.ko || it.ja)}</div><div class="ja">${escapeHtml(it.ja)}</div></div>`;
+      }).join('');
+      if (interimJa) {
+        html += `<div class="stage-line interim"><div class="ko">${escapeHtml(interimKo || '...')}</div><div class="ja">${escapeHtml(interimJa)}</div></div>`;
+      }
+    }
+    const isEmpty = !items.length && !interimJa;
+    ['viewStage', 'sendStage'].forEach((sid) => {
+      const st = $(sid);
+      if (!st) return;
+      st.classList.toggle('is-empty', isEmpty);
+      st.querySelector('.stage-inner').innerHTML = html;
+      st.scrollTop = st.scrollHeight;
+    });
+    syncPip();
+  }
+
+  function renderLog() {
+    const box = $('logList');
+    if (!box) return;
+    if (!finals.length) { box.innerHTML = `<div class="empty">아직 기록된 자막이 없어요</div>`; return; }
+    box.innerHTML = finals.map((it) =>
+      `<div class="log-row"><div class="log-ts">${escapeHtml(it.t)}</div><div><div class="log-ko">${escapeHtml(it.ko || it.ja)}</div><div class="log-ja">${escapeHtml(it.ja)}</div></div></div>`
+    ).join('');
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function syncPip() {
+    if (!pipWin || pipWin.closed) return;
+    const box = pipWin.document.getElementById('pipBox');
+    if (!box) return;
+    const recent = finals.slice(-10);
+    const lines = [];
+    recent.forEach((it, i) => {
+      const isLast = !interimJa && i === recent.length - 1;
+      lines.push({ ko: it.ko || it.ja, ja: it.ja, cls: isLast ? 'cur' : (i >= recent.length - 2 ? 'prev' : 'older') });
+    });
+    if (interimJa) lines.push({ ko: interimKo || '...', ja: interimJa, cls: 'cur' });
+    if (!lines.length) {
+      box.innerHTML = `<div style="opacity:.45;font-size:14px">자막 대기 중…</div>`;
+      return;
+    }
+    const curPx = Math.max(15, Math.round(store.koSize * 0.92));
+    const prevPx = Math.max(13, Math.round(curPx * 0.84));
+    const jaPx = Math.max(10.5, Math.round(curPx * 0.6));
+    box.innerHTML = lines.map((it, idx) => {
+      const op = it.cls === 'cur' ? 1 : (it.cls === 'prev' ? 0.56 : 0.34);
+      const px = it.cls === 'cur' ? curPx : prevPx;
+      const fw = it.cls === 'cur' ? 600 : 500;
+      return `<div style="opacity:${op};margin-top:${idx === 0 ? 0 : 9}px">` +
+        `<div style="font-size:${px}px;font-weight:${fw};line-height:1.36;word-break:keep-all">${escapeHtml(it.ko || it.ja)}</div>` +
+        (store.showJa ? `<div style="font-size:${jaPx}px;opacity:.6;margin-top:2px;line-height:1.32">${escapeHtml(it.ja)}</div>` : '') +
+        `</div>`;
+    }).join('');
+    pipWin.scrollTo({ top: pipWin.document.body.scrollHeight, behavior: 'auto' });
+  }
+
+  // ---------- translation ----------
   async function translate(ja) {
     const clean = applyGlossary(ja.trim());
     if (!clean) return '';
@@ -704,111 +963,7 @@
     }
   }
 
-
-  function setStatus(cls, text) {
-    $('statusDot').className = 'dot ' + cls;
-    $('statusText').textContent = text;
-  }
-
-  function fmt(ms) {
-    const s = Math.max(0, Math.floor(ms / 1000));
-    const h = Math.floor(s / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    const sec = s % 60;
-    return h > 0
-      ? `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`
-      : `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
-  }
-  function fmtSrt(ms) {
-    const s = Math.floor(ms / 1000);
-    const rem = ms % 1000;
-    return `${String(Math.floor(s/3600)).padStart(2,'0')}:${String(Math.floor((s%3600)/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')},${String(rem).padStart(3,'0')}`;
-  }
-  function escapeHtml(s) {
-    return (s || '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
-  }
-
-  function renderStage() {
-    const stage = $('stage');
-    const inner = $('stageInner');
-    const items = finals.slice(-30);
-    if (!items.length && !interimJa) {
-      inner.innerHTML = isViewer
-        ? `<div class="empty">PC에서 <strong>탭 소리 잡기</strong>를 켜면<br/>여기에 자막이 자동으로 떠요.</div>`
-        : `<div class="empty">크롬에서 <strong>탭 소리 잡기</strong>를 누르고<br/>유튜브 탭을 고르면(탭 오디오 공유 켜기) 바로 번역돼요.</div>`;
-      syncPip();
-      return;
-    }
-    const total = items.length + (interimJa ? 1 : 0);
-    let html = items.map((it, i) => {
-      const dist = (total - 1) - i;
-      const cls = dist === 0 ? '' : (dist <= 2 ? 'prev' : 'older');
-      return `<div class="stage-line ${cls}"><div class="ko">${escapeHtml(it.ko || it.ja)}</div><div class="ja">${escapeHtml(it.ja)}</div></div>`;
-    }).join('');
-    if (interimJa) {
-      html += `<div class="stage-line interim"><div class="ko">${escapeHtml(interimKo || '...')}</div><div class="ja">${escapeHtml(interimJa)}</div></div>`;
-    }
-    inner.innerHTML = html;
-    stage.scrollTop = stage.scrollHeight;
-    syncPip();
-  }
-
-  function renderLog() {
-    const box = $('logList');
-    if (!finals.length) { box.innerHTML = `<div class="empty">아직 기록된 자막이 없어요.</div>`; return; }
-    box.innerHTML = finals.map((it) =>
-      `<div class="log-row"><div class="log-ts">${it.t}</div><div><div class="log-ko">${escapeHtml(it.ko)}</div><div class="log-ja">${escapeHtml(it.ja)}</div></div></div>`
-    ).join('');
-    box.scrollTop = box.scrollHeight;
-  }
-
-  function syncPip() {
-    if (!pipWin || pipWin.closed) return;
-    const box = pipWin.document.getElementById('pipBox');
-    if (!box) return;
-    const recent = finals.slice(-10);
-    const lines = [];
-    recent.forEach((it, i) => {
-      const isLast = !interimJa && i === recent.length - 1;
-      lines.push({ ko: it.ko || it.ja, ja: it.ja, cls: isLast ? 'cur' : (i >= recent.length - 2 ? 'prev' : 'older') });
-    });
-    if (interimJa) lines.push({ ko: interimKo || '...', ja: interimJa, cls: 'cur' });
-    if (!lines.length) {
-      box.innerHTML = `<div style="opacity:.45;font-size:14px">자막 대기 중…</div>`;
-      return;
-    }
-    const curPx = Math.max(15, Math.round(store.koSize * 0.92));
-    const prevPx = Math.max(13, Math.round(curPx * 0.84));
-    const jaPx = Math.max(10.5, Math.round(curPx * 0.6));
-    box.innerHTML = lines.map((it, idx) => {
-      const op = it.cls === 'cur' ? 1 : (it.cls === 'prev' ? 0.56 : 0.34);
-      const px = it.cls === 'cur' ? curPx : prevPx;
-      const fw = it.cls === 'cur' ? 600 : 500;
-      return `<div style="opacity:${op};margin-top:${idx === 0 ? 0 : 9}px">` +
-        `<div style="font-size:${px}px;font-weight:${fw};line-height:1.36;word-break:keep-all">${escapeHtml(it.ko)}</div>` +
-        (store.showJa ? `<div style="font-size:${jaPx}px;opacity:.6;margin-top:2px;line-height:1.32">${escapeHtml(it.ja)}</div>` : '') +
-        `</div>`;
-    }).join('');
-    pipWin.scrollTo({ top: pipWin.document.body.scrollHeight, behavior: 'auto' });
-  }
-
-  // Document Picture-in-Picture (Chrome desktop)
-  $('pipBtn').addEventListener('click', async () => {
-    if (!('documentPictureInPicture' in window)) {
-      toast('PC 크롬에서만 미니 창을 지원해요');
-      return;
-    }
-    if (pipWin && !pipWin.closed) { pipWin.close(); pipWin = null; return; }
-    pipWin = await documentPictureInPicture.requestWindow({ width: 620, height: 320 });
-    pipWin.document.head.innerHTML = `<style>
-      html,body{margin:0;padding:0;background:#0b0d12;color:#f3f5f8;font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Malgun Gothic",sans-serif;height:100%}
-      body{padding:14px 18px;box-sizing:border-box;overflow-y:auto;display:flex;flex-direction:column}
-      #pipBox{margin-top:auto;width:100%}
-    </style>`;
-    pipWin.document.body.innerHTML = `<div id="pipBox"></div>`;
-    syncPip();
-  });
-
+  // ---------- capture audio → Deepgram ----------
   function floatTo16BitPCM(input) {
     const out = new Int16Array(input.length);
     for (let i = 0; i < input.length; i++) {
@@ -835,8 +990,8 @@
     pausedForSilence = true;
     dgConnecting = false;
     if (ws) { try { ws.close(); } catch {} ws = null; }
-    setStatus('warn', '무음 절전 중 (소리 나면 자동 재개)');
-    pushRelay({ type: 'status', text: '무음 절전 중 (새 영상 틀면 자동 재개)' });
+    setStatus('warn', '무음 절전 중');
+    pushRelay({ type: 'status', text: '무음 절전 중' });
   }
 
   function connectDeepgram(isResume) {
@@ -853,10 +1008,10 @@
       lastAudioAt = Date.now();
       setStatus('live', '송출 중');
       if (isResume) {
-        pushRelay({ type: 'status', text: '소리 감지 → 실시간 수신 중' });
-        toast('소리가 감지돼서 자동으로 다시 연결했어요!');
+        pushRelay({ type: 'status', text: '실시간 수신 중' });
+        toast('다시 연결됐어요');
       } else {
-        toast('연결됐어요! 아이패드 연결도 바로 돼요');
+        toast('연결됐어요');
       }
     };
     sock.onerror = () => {
@@ -908,10 +1063,10 @@
     };
   }
 
-  // PC sender
+  // ---------- sender start/stop ----------
   async function start() {
     if (!store.dgKey) {
-      document.querySelector('[data-tab="settings"]').click();
+      openOverlay('settingsOverlay');
       toast('Deepgram API 키를 먼저 넣어 주세요');
       return;
     }
@@ -924,17 +1079,16 @@
       const audioTracks = stream.getAudioTracks();
       if (!audioTracks.length) {
         stop();
-        toast('공유 창에서 "탭 오디오도 공유"를 켜 주세요');
+        toast('공유 창에서 탭 오디오 공유를 켜 주세요');
         return;
       }
-      stream.getTracks().forEach((tr) => tr.addEventListener('ended', stop));
+      stream.getTracks().forEach((tr) => tr.addEventListener('ended', () => stop()));
 
       startedAt = Date.now();
       lastAudioAt = Date.now();
       pausedForSilence = false;
       $('startBtn').style.display = 'none';
       $('stopBtn').style.display = 'inline-flex';
-      ensureSenderMqtt();
       connectDeepgram(false);
       timer = setInterval(() => {
         const now = Date.now();
@@ -972,11 +1126,11 @@
       proc.connect(audioCtx.destination);
     } catch (e) {
       stop();
-      if (e?.name !== 'NotAllowedError') toast('시작하지 못했어요: ' + (e?.message || e));
+      if (e?.name !== 'NotAllowedError') toast('시작하지 못했어요');
     }
   }
 
-  function stop(reason) {
+  function stop() {
     clearInterval(timer); timer = null;
     pausedForSilence = false;
     dgConnecting = false;
@@ -987,127 +1141,192 @@
     $('meterBar').style.width = '0%';
     $('startBtn').style.display = 'inline-flex';
     $('stopBtn').style.display = 'none';
-    setStatus(reason ? 'warn' : '', reason || '대기');
+    setStatus('', '대기');
   }
 
-  // iPad Viewer (MQTT over WSS auto-connect)
-  function connectViewer() {
-    if (!isViewer) return;
-    if (sse) { try { sse.end(true); } catch {} sse = null; }
-    if (!window.mqtt) { setStatus('err', '모듈 로딩 실패'); return; }
-    setStatus('warn', '연결 중');
-    const topic = relayTopic(viewRoom);
-    sse = window.mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
-      clientId: 'ls-ipad-' + Math.random().toString(16).slice(2, 10),
-      reconnectPeriod: 2000,
-      clean: true,
-    });
-    sse.on('connect', () => {
-      sse.subscribe(topic, (err) => {
-        if (!err) {
-          setStatus('live', '실시간 수신 중');
-          renderStage();
-        }
-      });
-    });
-    sse.on('reconnect', () => setStatus('warn', '재연결 중…'));
-    sse.on('error', () => setStatus('err', '연결 오류'));
-    sse.on('message', (_t, buf) => {
-      let payload;
-      try { payload = JSON.parse(buf.toString()); } catch { return; }
-      if (payload.type === 'final') {
-        interimJa = ''; interimKo = '';
-        const last = finals[finals.length - 1];
-        if (last && last.t === payload.t && last.ja === payload.ja) return;
-        finals.push({ t: payload.t || '', ms: payload.ms || 0, at: Date.now(), ja: payload.ja || '', ko: payload.ko || '' });
-        pruneOldFinals(false);
-        if (payload.t) $('elapsed').textContent = payload.t;
-        renderStage();
-        renderLog();
-      } else if (payload.type === 'interim') {
-        interimJa = payload.ja || '';
-        interimKo = payload.ko || '';
-        renderStage();
-      } else if (payload.type === 'status' && payload.text) {
-        setStatus('warn', payload.text);
-        toast(payload.text);
-      }
-    });
-  }
-
-  $('startBtn').addEventListener('click', start);
-  $('stopBtn').addEventListener('click', stop);
-  $('reconnectBtn').addEventListener('click', () => { connectViewer(); toast('다시 연결했어요'); });
-
-  function extractVideoId(input) {
-    if (!input) return null;
-    const str = input.trim();
-    if (/^[a-zA-Z0-9_-]{11}$/.test(str)) return str;
-    try {
-      const u = new URL(str.startsWith('http') ? str : 'https://' + str);
-      if (u.hostname.includes('youtu.be')) return u.pathname.replace('/', '').slice(0, 11);
-      const v = u.searchParams.get('v');
-      if (v) return v.slice(0, 11);
-      const m = u.pathname.match(/\/(live|embed|shorts)\/([a-zA-Z0-9_-]{11})/);
-      if (m) return m[2];
-    } catch {}
-    return null;
-  }
-  function sendRemoteCmd(payload) {
-    if (!isViewer || !sse || !sse.connected) return toast('먼저 연결된 상태에서 눌러 주세요');
-    sse.publish(`${relayTopic(viewRoom)}/cmd`, JSON.stringify(payload), { qos: 0 });
-  }
-  $('remoteForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const raw = $('remoteUrlInput').value.trim();
-    const videoId = extractVideoId(raw);
-    if (!videoId) return toast('유튜브 링크를 확인해 주세요');
-    sendRemoteCmd({ cmd: 'load', videoId, url: raw });
-    toast('PC로 영상 전환 요청 보냈어요!');
-  });
-  $('remotePauseBtn').addEventListener('click', () => { sendRemoteCmd({ cmd: 'pause' }); toast('일시정지 요청'); });
-  $('remotePlayBtn').addEventListener('click', () => { sendRemoteCmd({ cmd: 'play' }); toast('재생 요청'); });
-
-  // 입력한 링크 한 번에 지우기 버튼
-  const ruInput = $('remoteUrlInput');
-  const ruClear = $('remoteUrlClear');
-  function syncRemoteClear() { ruClear.classList.toggle('show', !!ruInput.value.length); }
-  ruInput.addEventListener('input', syncRemoteClear);
-  ruClear.addEventListener('click', () => { ruInput.value = ''; syncRemoteClear(); ruInput.focus(); });
-
-  // 10분 지난 자막 자동 삭제
+  // ---------- auto prune ----------
   function pruneOldFinals(rerender = true) {
     const cutoff = Date.now() - RETENTION_MS;
     const before = finals.length;
     while (finals.length && (finals[0].at || 0) < cutoff) finals.shift();
     if (rerender && finals.length !== before) { renderStage(); renderLog(); }
   }
-  setInterval(() => pruneOldFinals(true), 30000);
 
-  // Export / Copy
-  $('copyLogBtn').addEventListener('click', async () => {
-    const txt = finals.map((it) => `[${it.t}] ${it.ko}\n${it.ja}`).join('\n\n');
-    if (!txt) return toast('복사할 기록이 없어요');
-    await navigator.clipboard.writeText(txt);
-    toast('클립보드에 복사했어요');
-  });
+  // ---------- download ----------
   function download(name, content) {
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
+
+  // ---------- mode ----------
+  function applyMode(next, opts = {}) {
+    mode = next;
+    document.body.classList.toggle('mode-view', mode === 'view');
+    document.body.classList.toggle('mode-send', mode === 'send');
+    document.querySelectorAll('nav.mode-tabs button').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+    try { localStorage.setItem('ls_mode', mode); } catch {}
+    if (!opts.silent) {
+      if (mode === 'view') setStatus('warn', '연결 중');
+      else if (stream) setStatus(pausedForSilence ? 'warn' : 'live', pausedForSilence ? '무음 절전 중' : '송출 중');
+      else setStatus('', '대기');
+    }
+    renderStage();
+    if (!opts.noUrl) {
+      try { history.replaceState(null, '', location.pathname + '?' + mode + '=' + encodeURIComponent(roomId)); } catch {}
+    }
+    connectRelay();
+  }
+
+  // ---------- wire up UI ----------
+  document.querySelectorAll('nav.mode-tabs button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.mode === mode) return;
+      closeAllOverlays();
+      applyMode(btn.dataset.mode);
+    });
+  });
+
+  $('reconnectBtn').addEventListener('click', () => { connectRelay(); toast('다시 연결했어요'); });
+
+  // URL inputs
+  Object.values(hosts).forEach((h) => {
+    const inp = $(h.input), clr = $(h.clear);
+    const sync = () => clr.classList.toggle('show', !!inp.value.length);
+    inp.addEventListener('input', sync);
+    clr.addEventListener('click', () => { inp.value = ''; sync(); inp.focus(); });
+  });
+
+  $('viewForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const raw = $('viewUrlInput').value.trim();
+    const id = extractVideoId(raw);
+    if (!id) return toast('유튜브 링크를 확인해 주세요');
+    loadVideo(hosts.view, id);
+    publishCmd({ cmd: 'load', videoId: id, url: raw });
+  });
+  $('viewPauseBtn').addEventListener('click', () => {
+    pauseHost(hosts.view);
+    publishCmd({ cmd: 'pause' });
+  });
+  $('viewPlayBtn').addEventListener('click', () => {
+    playHost(hosts.view);
+    publishCmd({ cmd: 'play' });
+  });
+
+  $('sendForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const raw = $('sendUrlInput').value.trim();
+    const id = extractVideoId(raw);
+    if (!id) return toast('유튜브 링크를 확인해 주세요');
+    loadVideo(hosts.send, id);
+    publishCmd({ cmd: 'load', videoId: id, url: raw });
+    if (stream && pausedForSilence && !dgConnecting) connectDeepgram(true);
+  });
+  $('sendPauseBtn').addEventListener('click', () => {
+    pauseHost(hosts.send);
+    if (stream && !pausedForSilence) enterSilencePause();
+    publishCmd({ cmd: 'pause' });
+  });
+  $('sendPlayBtn').addEventListener('click', () => {
+    playHost(hosts.send);
+    if (stream && pausedForSilence && !dgConnecting) connectDeepgram(true);
+    publishCmd({ cmd: 'play' });
+  });
+
+  // captions prefs
+  $('showJa').addEventListener('change', () => {
+    store.showJa = $('showJa').checked;
+    localStorage.setItem('ls_show_ja', store.showJa ? '1' : '0');
+    document.body.classList.toggle('hide-ja', !store.showJa);
+    syncPip();
+  });
+  $('fontSlider').addEventListener('input', () => applyFontSize(parseInt($('fontSlider').value, 10)));
+  $('fontDown').addEventListener('click', () => applyFontSize(store.koSize - 2));
+  $('fontUp').addEventListener('click', () => applyFontSize(store.koSize + 2));
+  $('capOnlyBtn').addEventListener('click', () => applyCapOnly(!store.capOnly));
+
+  // settings
+  $('trEngine').addEventListener('change', () => {
+    $('geminiField').style.display = $('trEngine').value === 'gemini' ? 'flex' : 'none';
+  });
+  $('saveSettingsBtn').addEventListener('click', () => {
+    store.dgKey = $('dgKey').value.trim();
+    store.dgModel = $('dgModel').value;
+    store.trEngine = $('trEngine').value;
+    store.geminiKey = $('geminiKey').value.trim();
+    store.glossary = $('glossaryInput').value;
+    localStorage.setItem('ls_dg_key', store.dgKey);
+    localStorage.setItem('ls_dg_model', store.dgModel);
+    localStorage.setItem('ls_tr_engine', store.trEngine);
+    localStorage.setItem('ls_gemini_key', store.geminiKey);
+    localStorage.setItem('ls_glossary_v2', store.glossary);
+    closeOverlay('settingsOverlay');
+    toast('저장했어요');
+  });
+  $('resetGlossaryBtn').addEventListener('click', () => {
+    store.glossary = DEFAULT_GLOSSARY;
+    $('glossaryInput').value = DEFAULT_GLOSSARY;
+    localStorage.setItem('ls_glossary_v2', DEFAULT_GLOSSARY);
+    toast('기본 용어집 복원했어요');
+  });
+  $('settingsBtn').addEventListener('click', () => openOverlay('settingsOverlay'));
+  $('logBtn').addEventListener('click', () => { renderLog(); openOverlay('logOverlay'); });
+  document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => closeOverlay(b.dataset.close)));
+  document.querySelectorAll('.overlay').forEach((ov) => ov.addEventListener('click', (e) => { if (e.target === ov) ov.classList.remove('show'); }));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAllOverlays(); });
+
+  // share QR
+  $('shareBtn').addEventListener('click', () => {
+    const url = `${location.origin}${location.pathname}?view=${encodeURIComponent(roomId)}`;
+    $('viewerUrlText').textContent = url;
+    $('qrImg').src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=4&data=${encodeURIComponent(url)}`;
+    openOverlay('shareOverlay');
+  });
+  $('copyShareBtn').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('viewerUrlText').textContent); toast('주소 복사했어요'); }
+    catch { toast('복사할 수 없어요'); }
+  });
+
+  // PiP mini window
+  $('pipBtn').addEventListener('click', async () => {
+    if (!('documentPictureInPicture' in window)) {
+      toast('PC 크롬에서만 미니 창을 지원해요');
+      return;
+    }
+    if (pipWin && !pipWin.closed) { pipWin.close(); pipWin = null; return; }
+    pipWin = await documentPictureInPicture.requestWindow({ width: 620, height: 320 });
+    pipWin.document.head.innerHTML = `<style>
+      html,body{margin:0;padding:0;background:#0b0d12;color:#f3f5f8;font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Malgun Gothic",sans-serif;height:100%}
+      body{padding:14px 18px;box-sizing:border-box;overflow-y:auto;display:flex;flex-direction:column}
+      #pipBox{margin-top:auto;width:100%}
+    </style>`;
+    pipWin.document.body.innerHTML = `<div id="pipBox"></div>`;
+    syncPip();
+  });
+
+  $('startBtn').addEventListener('click', start);
+  $('stopBtn').addEventListener('click', () => stop());
+
+  // export / copy
+  $('copyLogBtn').addEventListener('click', async () => {
+    const txt = finals.map((it) => `[${it.t}] ${it.ko}\n${it.ja}`).join('\n\n');
+    if (!txt) return toast('복사할 기록이 없어요');
+    try { await navigator.clipboard.writeText(txt); toast('클립보드에 복사했어요'); }
+    catch { toast('복사할 수 없어요'); }
+  });
   $('exportTxtBtn').addEventListener('click', () => {
     if (!finals.length) return toast('내보낼 기록이 없어요');
-    download(`live-sub-${new Date().toISOString().slice(0,10)}.txt`, finals.map((it) => `[${it.t}] ${it.ko}\n${it.ja}`).join('\n\n'));
+    download(`live-sub-${new Date().toISOString().slice(0, 10)}.txt`, finals.map((it) => `[${it.t}] ${it.ko}\n${it.ja}`).join('\n\n'));
   });
   $('exportSrtBtn').addEventListener('click', () => {
     if (!finals.length) return toast('내보낼 기록이 없어요');
     const srt = finals.map((it, i) => {
-      const end = finals[i+1] ? Math.max(it.ms + 1200, finals[i+1].ms - 100) : it.ms + 3000;
-      return `${i+1}\n${fmtSrt(it.ms)} --> ${fmtSrt(end)}\n${it.ko}\n${it.ja}`;
+      const end = finals[i + 1] ? Math.max(it.ms + 1200, finals[i + 1].ms - 100) : it.ms + 3000;
+      return `${i + 1}\n${fmtSrt(it.ms)} --> ${fmtSrt(end)}\n${it.ko}\n${it.ja}`;
     }).join('\n\n');
-    download(`live-sub-${new Date().toISOString().slice(0,10)}.srt`, srt);
+    download(`live-sub-${new Date().toISOString().slice(0, 10)}.srt`, srt);
   });
   $('clearLogBtn').addEventListener('click', () => {
     finals.length = 0; interimJa = ''; interimKo = '';
@@ -1115,10 +1334,28 @@
     toast('기록 비웠어요');
   });
 
-  if (isViewer) {
-    renderStage();
-    connectViewer();
-  }
+  setInterval(() => pruneOldFinals(true), 30000);
+
+  // ---------- init ----------
+  $('dgKey').value = store.dgKey;
+  $('dgModel').value = store.dgModel;
+  $('trEngine').value = store.trEngine;
+  $('geminiKey').value = store.geminiKey;
+  $('glossaryInput').value = store.glossary;
+  $('showJa').checked = store.showJa;
+  $('geminiField').style.display = store.trEngine === 'gemini' ? 'flex' : 'none';
+  document.body.classList.toggle('hide-ja', !store.showJa);
+  applyFontSize(store.koSize);
+  applyCapOnly(store.capOnly);
+  renderLog();
+
+  // active tab highlight + initial mode
+  document.querySelectorAll('nav.mode-tabs button').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+  if (mode === 'view') setStatus('warn', '연결 중'); else setStatus('', '대기');
+  document.body.classList.toggle('mode-view', mode === 'view');
+  document.body.classList.toggle('mode-send', mode === 'send');
+  renderStage();
+  connectRelay();
 })();
 </script>
 </body>
